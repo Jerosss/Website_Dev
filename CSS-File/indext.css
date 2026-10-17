@@ -1,0 +1,190 @@
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --bg: #f4f2ee;
+    --panel: #ffffff;
+    --panel-soft: #f0efed;
+    --ink: #121212;
+    --muted: #484848;
+    --line: rgba(18, 18, 18, 0.12);
+    --shadow: rgba(17, 17, 17, 0.08);
+    --button: #111111;
+    --button-text: #ffffff;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+img {
+    max-width: 100%;
+    display: block;
+}
+
+header {
+    background: rgba(255, 255, 255, 0.35);
+    border-bottom: 1px solid var(--line);
+}
+
+.TopBarArea {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 1.15rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.TopBarArea > div:first-child {
+    display: flex;
+    align-items: center;
+}
+
+.TopBarArea img {
+    width: 180px;
+    height: auto;
+    object-fit: contain;
+    filter: grayscale(1) contrast(1.2);
+}
+
+.TopBar nav ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 2.25rem;
+}
+
+.TopBar nav li {
+    position: relative;
+}
+
+.TopBar nav a {
+    position: relative;
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: opacity 0.2s ease;
+}
+
+.TopBar nav a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -0.55rem;
+    width: 100%;
+    height: 2px;
+    background: var(--ink);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s ease;
+}
+
+.TopBar nav a:hover::after,
+.TopBar nav a:focus-visible::after,
+.home a::after,
+.about a::after,
+.contact a::after,
+.roadmap a::after {
+    transform: scaleX(1);
+}
+
+main {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 2rem 2rem 4rem;
+}
+
+.MainContent {
+    min-height: calc(100vh - 140px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 1.75rem;
+}
+
+.Content {
+    max-width: 760px;
+}
+
+.Content h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 4vw, 4.25rem);
+    line-height: 1.08;
+    letter-spacing: -0.05em;
+}
+
+.Content p {
+    margin: 1.25rem auto 0;
+    max-width: 640px;
+    color: var(--muted);
+    font-size: 1.08rem;
+    line-height: 1.8;
+}
+
+.Button-Road-Map {
+    display: flex;
+    justify-content: center;
+}
+
+.Button-RM {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 180px;
+    padding: 0.95rem 1.7rem;
+    background: var(--button);
+    color: var(--button-text);
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-radius: 999px;
+    box-shadow: 0 12px 20px var(--shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.Button-RM:hover,
+.Button-RM:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 30px rgba(17, 17, 17, 0.12);
+}
+
+@media (max-width: 760px) {
+    .TopBarArea {
+        flex-direction: column;
+        padding-top: 1.5rem;
+    }
+
+    .TopBarArea img {
+        width: 150px;
+    }
+
+    .TopBar nav ul {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1rem 1.5rem;
+    }
+
+    .Content h1 {
+        font-size: clamp(2.25rem, 8vw, 3.25rem);
+    }
+}

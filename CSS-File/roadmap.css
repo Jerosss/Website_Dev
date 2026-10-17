@@ -1,0 +1,240 @@
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --bg: #f4f2ee;
+    --panel: #ffffff;
+    --panel-soft: #f0efed;
+    --ink: #121212;
+    --muted: #4d4d4c;
+    --line: rgba(18, 18, 18, 0.12);
+    --shadow: rgba(17, 17, 17, 0.08);
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+img {
+    max-width: 100%;
+    display: block;
+}
+
+header {
+    background: rgba(255, 255, 255, 0.35);
+    border-bottom: 1px solid var(--line);
+}
+
+.TopBarArea {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 1.15rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.TopBarArea > div:first-child {
+    display: flex;
+    align-items: center;
+}
+
+.TopBarArea img {
+    width: 180px;
+    height: auto;
+    object-fit: contain;
+    filter: grayscale(1) contrast(1.2);
+}
+
+.TopBar nav ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 2.25rem;
+}
+
+.TopBar nav li {
+    position: relative;
+}
+
+.TopBar nav a {
+    position: relative;
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: opacity 0.2s ease;
+}
+
+.TopBar nav a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -0.55rem;
+    width: 100%;
+    height: 2px;
+    background: var(--ink);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s ease;
+}
+
+.TopBar nav a:hover::after,
+.TopBar nav a:focus-visible::after,
+.roadmap a::after {
+    transform: scaleX(1);
+}
+
+main.roadmap-page {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 4rem 2rem 5rem;
+}
+
+.page-header {
+    max-width: 780px;
+    margin: 0 auto 3rem;
+    text-align: center;
+}
+
+.page-header h1 {
+    margin: 0;
+    font-size: clamp(2.3rem, 4vw, 4rem);
+    line-height: 1.08;
+    letter-spacing: -0.05em;
+}
+
+.page-header p {
+    margin: 1.15rem auto 0;
+    color: var(--muted);
+    line-height: 1.8;
+    font-size: 1.08rem;
+}
+
+.timeline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    position: relative;
+}
+
+.timeline::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgba(17, 17, 17, 0.14);
+    transform: translateX(-50%);
+}
+
+.milestone {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 1.6rem 1.4rem;
+    box-shadow: 0 12px 28px var(--shadow);
+}
+
+.milestone:nth-child(odd) {
+    margin-right: 1.25rem;
+}
+
+.milestone:nth-child(even) {
+    margin-left: 1.25rem;
+}
+
+.milestone::before {
+    content: "";
+    position: absolute;
+    top: 1.6rem;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 4px solid var(--bg);
+    box-shadow: 0 0 0 2px rgba(17, 17, 17, 0.15);
+}
+
+.milestone:nth-child(odd)::before {
+    right: -2.1rem;
+}
+
+.milestone:nth-child(even)::before {
+    left: -2.1rem;
+}
+
+.milestone span {
+    display: inline-block;
+    margin-bottom: 0.7rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.milestone h2 {
+    margin: 0 0 0.7rem;
+    font-size: 1.6rem;
+    letter-spacing: -0.04em;
+}
+
+.milestone p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.8;
+    font-size: 1rem;
+}
+
+@media (max-width: 760px) {
+    .TopBarArea {
+        flex-direction: column;
+        padding-top: 1.5rem;
+        gap: 1.4rem;
+    }
+
+    .TopBarArea img {
+        width: 150px;
+    }
+
+    .TopBar nav ul {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1rem 1.5rem;
+    }
+
+    .timeline {
+        grid-template-columns: 1fr;
+        position: static;
+    }
+
+    .timeline::before {
+        display: none;
+    }
+
+    .milestone:nth-child(odd),
+    .milestone:nth-child(even) {
+        margin: 0;
+    }
+
+    .milestone::before {
+        display: none;
+    }
+}
