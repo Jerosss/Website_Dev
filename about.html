@@ -1,67 +1,67 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"
+    "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="author" content="JE_Aether">
-    <meta name="description" content="About page">
-    <meta name="keywords" content="About Page">
-    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
-    <title>About | JE_Aether</title>
-    <link rel="stylesheet" href="CSS-File/about.css">
+    <meta charset="UTF-8" />
+    <title>About JE_Aether | JE_Aether</title>
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico" />
+    <meta name="keywords" content="JE_Aether, About, computer science, web development" />
+    <meta name="description" content="Meet JE_Aether and explore the skills behind this student web development project." />
+    <meta name="author" content="JE_Aether" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="CSS-File/site.css" />
+    <link rel="stylesheet" href="CSS-File/about.css" />
+    <script src="JavaScript/navigation.js" defer="defer"></script>
+    <script src="JavaScript/theme.js" defer="defer"></script>
 </head>
 <body>
-    <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored logo" width="200" height="200"></div>
-            <div class="TopBar">
-                <nav>
-                    <ul>
-                        <li class="home"><a href="indext.html">Home</a></li>
-                        <li class="about"><a href="about.html">About</a></li>
-                        <li class="contact"><a href="contact.html">Contact</a></li>
-                        <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                    </ul>
-                </nav>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap bar">
+            <a class="brand" href="indext.html"><img src="Images/Logo.png" width="37" height="37" alt="" /> JE_Aether</a>
+            <nav class="nav" id="primary-nav" aria-label="Main navigation">
+                <a href="indext.html">Home</a>
+                <a href="about.html" aria-current="page">About</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="contact.html">Contact</a>
+            </nav>
+            <div class="tools">
+                <button class="tool theme" id="theme-button" type="button" aria-label="Dark theme" title="Toggle dark theme" hidden="hidden">☾</button>
+                <button class="tool menu" id="menu-button" type="button" aria-controls="primary-nav" aria-expanded="true" hidden="hidden">Menu</button>
             </div>
         </div>
     </header>
-
-    <main class="about-page">
-        <section class="page-hero">
-            <p class="eyebrow">About</p>
-            <h1>This is not a formal website</h1>
-            <p>
-                This is a personal project that I am currently practicing my web development skills.
-            </p>
+    <main id="main" class="wrap">
+        <section class="hero">
+            <div>
+                <p class="kicker">About me</p>
+                <h1>Learning to build <em>for the web.</em></h1>
+                <p class="lead">I’m JE_Aether, a computer science student in the Philippines. This site started as an Introduction to Computing project. It’s where I try out what I learn.</p>
+                <a class="button" href="roadmap.html">View my roadmap <span aria-hidden="true">→</span></a>
+            </div>
+            <figure class="signature">
+                <div class="drawing"><img src="Images/Logo.png" width="168" height="168" alt="JE_Aether’s hand-drawn monogram" /></div>
+                <figcaption><strong>JE_Aether</strong><span>Personal monogram</span></figcaption>
+            </figure>
         </section>
-
-        <section class="about-grid">
+        <section class="about-grid" aria-label="My learning goals">
             <article class="info-card">
-                <h2>My Goal</h2>
-                <p> To be a full stack developer in a short period of time.
-                </p>
+                <h2>My goal</h2>
+                <p>Learn how to take a website from its first page layout to the code that runs on the server.</p>
             </article>
-
             <article class="info-card">
-                <h2>What I need to Learn</h2>
-                <ul>
-                    <li>HTML</li>
-                    <li>CSS</li>
-                    <li>JavaScript</li>
-                    <li>Java</li>
-                    <li>Php</li>
-                    <li>etc...</li>
-                </ul>
+                <h2>What I’m learning</h2>
+                <ul class="skills"><li>HTML</li><li>CSS</li><li>JavaScript</li><li>Java</li><li>PHP</li></ul>
             </article>
-
             <article class="info-card">
-                <h2>My Vision</h2>
-                <p>
-                    To be a successful full stack developer.
-                </p>
+                <h2>My vision</h2>
+                <p>Become a full-stack developer and use those skills to bring my own projects to life.</p>
             </article>
         </section>
     </main>
+    <footer class="wrap foot">
+        <span>JE_Aether · Introduction to Computing</span>
+        <a href="contact.html">Get in touch <span aria-hidden="true">↗</span></a>
+    </footer>
 </body>
 </html>

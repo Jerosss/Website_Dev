@@ -1,76 +1,72 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"
+    "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="author" content="JE_Aether">
-    <meta name="description" content="Contact page">
-    <meta name="keywords" content="Contact Page">
-    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
-    <title>Contact | JE_Aether</title>
-    <link rel="stylesheet" href="CSS-File/contact.css">
+    <meta charset="UTF-8" />
+    <title>Contact JE_Aether | JE_Aether</title>
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico" />
+    <meta name="keywords" content="JE_Aether, Contact, computer science, web development" />
+    <meta name="description" content="Get in touch with JE_Aether about feedback, collaboration, or a web project." />
+    <meta name="author" content="JE_Aether" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="CSS-File/site.css" />
+    <link rel="stylesheet" href="CSS-File/contact.css" />
+    <script src="JavaScript/navigation.js" defer="defer"></script>
+    <script src="JavaScript/theme.js" defer="defer"></script>
 </head>
 <body>
-    <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored logo" width="200" height="200"></div>
-            <div class="TopBar">
-                <nav>
-                    <ul>
-                        <li class="home"><a href="indext.html">Home</a></li>
-                        <li class="about"><a href="about.html">About</a></li>
-                        <li class="contact"><a href="contact.html">Contact</a></li>
-                        <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                    </ul>
-                </nav>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap bar">
+            <a class="brand" href="indext.html"><img src="Images/Logo.png" width="37" height="37" alt="" /> JE_Aether</a>
+            <nav class="nav" id="primary-nav" aria-label="Main navigation">
+                <a href="indext.html">Home</a>
+                <a href="about.html">About</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="contact.html" aria-current="page">Contact</a>
+            </nav>
+            <div class="tools">
+                <button class="tool theme" id="theme-button" type="button" aria-label="Dark theme" title="Toggle dark theme" hidden="hidden">☾</button>
+                <button class="tool menu" id="menu-button" type="button" aria-controls="primary-nav" aria-expanded="true" hidden="hidden">Menu</button>
             </div>
         </div>
     </header>
-
-    <main class="contact-page">
-        <section class="contact-shell">
-            <div class="contact-copy">
-                <p class="eyebrow">Contact</p>
-                <h1>Let’s build something meaningful.</h1>
-                <p>
-                    Whether you're interested in collaboration, feedback, or a quick conversation,
-                    I would love to hear from you.
-                </p>
-
-                <ul class="contact-list">
-                    <li>Email: hello@jeaether.com</li>
-                    <li>Location: Philippines</li>
-                    <li>Availability: Open for project discussions</li>
-                </ul>
-            </div>
-
-            <div class="contact-form-panel">
-                <form class="contact-form">
-                    <div class="form-row">
-                        <label>
-                            First Name
-                            <input type="text" name="firstName" placeholder="Your first name">
-                        </label>
-                        <label>
-                            Last Name
-                            <input type="text" name="lastName" placeholder="Your last name">
-                        </label>
-                    </div>
-
-                    <label>
-                        Email
-                        <input type="email" name="email" placeholder="you@example.com">
-                    </label>
-
-                    <label>
-                        Message
-                        <textarea name="message" placeholder="Write your message here..."></textarea>
-                    </label>
-
-                    <button type="submit">Send Message</button>
-                </form>
-            </div>
+    <main id="main" class="wrap hero contact-shell">
+        <section>
+            <p class="kicker">Contact</p>
+            <h1>Let’s build <em>something.</em></h1>
+            <p class="lead">Have feedback on this site or a project in mind? I’d love to hear from you.</p>
+            <ul class="contact-list">
+                <li><a href="mailto:j4meseros@gmail.com">j4meseros@gmail.com</a></li>
+                <li>Based in the Philippines</li>
+                <li>Open to project discussions</li>
+            </ul>
         </section>
+        <div class="contact-form-panel">
+            <form class="contact-form" aria-label="Email draft" hidden="hidden">
+                <div class="form-row">
+                    <label>First name <input type="text" name="firstName" autocomplete="given-name" required="required" /></label>
+                    <label>Last name <input type="text" name="lastName" autocomplete="family-name" required="required" /></label>
+                </div>
+                <label>Email <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required="required" /></label>
+                <label>Message <textarea name="message" rows="4" required="required"></textarea></label>
+                <label>Open draft with
+                    <select name="emailProvider">
+                        <option value="gmail">Gmail</option>
+                        <option value="outlook">Outlook</option>
+                        <option value="default">Default email app</option>
+                    </select>
+                </label>
+                <button class="button" type="submit">Open email draft <span aria-hidden="true">↗</span></button>
+                <p class="form-hint">You can review and send your message in your email app.</p>
+            </form>
+            <noscript><p><a href="mailto:j4meseros@gmail.com">Open your email app</a> to write me a message.</p></noscript>
+        </div>
     </main>
+    <footer class="wrap foot">
+        <span>JE_Aether · Introduction to Computing</span>
+        <a href="about.html">About me <span aria-hidden="true">↗</span></a>
+    </footer>
+    <script src="JavaScript/contact.js" defer="defer"></script>
 </body>
 </html>

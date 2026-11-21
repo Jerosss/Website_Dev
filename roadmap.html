@@ -1,66 +1,66 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"
+    "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="author" content="JE_Aether">
-    <meta name="description" content="Roadmap page">
-    <meta name="keywords" content="Roadmap Page">
-    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
-    <title>Roadmap | JE_Aether</title>
-    <link rel="stylesheet" href="CSS-File/roadmap.css">
+    <meta charset="UTF-8" />
+    <title>My learning roadmap | JE_Aether</title>
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico" />
+    <meta name="keywords" content="JE_Aether, Roadmap, computer science, web development" />
+    <meta name="description" content="Four phases of my learning roadmap, from HTML foundations to more advanced web development." />
+    <meta name="author" content="JE_Aether" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="CSS-File/site.css" />
+    <link rel="stylesheet" href="CSS-File/roadmap.css" />
+    <script src="JavaScript/navigation.js" defer="defer"></script>
+    <script src="JavaScript/theme.js" defer="defer"></script>
 </head>
 <body>
-    <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored logo" width="200" height="200"></div>
-            <div class="TopBar">
-                <nav>
-                    <ul>
-                        <li class="home"><a href="indext.html">Home</a></li>
-                        <li class="about"><a href="about.html">About</a></li>
-                        <li class="contact"><a href="contact.html">Contact</a></li>
-                        <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                    </ul>
-                </nav>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap bar">
+            <a class="brand" href="indext.html"><img src="Images/Logo.png" width="37" height="37" alt="" /> JE_Aether</a>
+            <nav class="nav" id="primary-nav" aria-label="Main navigation">
+                <a href="indext.html">Home</a>
+                <a href="about.html">About</a>
+                <a href="roadmap.html" aria-current="page">Roadmap</a>
+                <a href="contact.html">Contact</a>
+            </nav>
+            <div class="tools">
+                <button class="tool theme" id="theme-button" type="button" aria-label="Dark theme" title="Toggle dark theme" hidden="hidden">☾</button>
+                <button class="tool menu" id="menu-button" type="button" aria-controls="primary-nav" aria-expanded="true" hidden="hidden">Menu</button>
             </div>
         </div>
     </header>
-
-    <main class="roadmap-page">
-        <section class="page-header">
-            <h1>My Learning Roadmap</h1>
-            <p>
-                This roadmap tracks the key milestones I aim to reach as I continue developing my
-                skills in technology, design, and digital problem-solving.
-            </p>
-        </section>
-
-        <section class="timeline">
-            <article class="milestone">
-                <span>Phase 1</span>
+    <main id="main" class="wrap roadmap-page">
+        <p class="kicker">Roadmap</p>
+        <h1>My learning <em>roadmap.</em></h1>
+        <p class="lead">These are the milestones I’m working toward as I learn to build, design, and improve websites.</p>
+        <ol class="timeline">
+            <li class="milestone" id="phase-1">
+                <span class="phase">Phase 1</span>
                 <h2>Foundation</h2>
-                <p>Build a strong understanding of HTML, CSS, and page structure while creating simple but effective layouts.</p>
-            </article>
-
-            <article class="milestone">
-                <span>Phase 2</span>
-                <h2>Design Skills</h2>
-                <p>Improve visual consistency, spacing, typography, and responsiveness so pages work well on different screens.</p>
-            </article>
-
-            <article class="milestone">
-                <span>Phase 3</span>
+                <p>Build a strong understanding of HTML, CSS, and page structure by creating simple layouts.</p>
+            </li>
+            <li class="milestone" id="phase-2">
+                <span class="phase">Phase 2</span>
+                <h2>Design skills</h2>
+                <p>Practice spacing, typography, and responsive design so my pages read well on different screens.</p>
+            </li>
+            <li class="milestone" id="phase-3">
+                <span class="phase">Phase 3</span>
                 <h2>Projects</h2>
-                <p>Apply what I learn to real website projects, create stronger interfaces, and refine user experience.</p>
-            </article>
-
-            <article class="milestone">
-                <span>Phase 4</span>
-                <h2>Advanced Growth</h2>
-                <p>Continue exploring more modern web practices and expand my skills into more complex and creative solutions.</p>
-            </article>
-        </section>
+                <p>Apply what I learn to real websites and refine how people move through each interface.</p>
+            </li>
+            <li class="milestone" id="phase-4">
+                <span class="phase">Phase 4</span>
+                <h2>Advanced growth</h2>
+                <p>Explore modern web practices and take on more complex projects as my skills grow.</p>
+            </li>
+        </ol>
     </main>
+    <footer class="wrap foot">
+        <span>JE_Aether · Introduction to Computing</span>
+        <a href="contact.html">Get in touch <span aria-hidden="true">↗</span></a>
+    </footer>
 </body>
 </html>

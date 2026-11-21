@@ -1,44 +1,57 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"
+    "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
-    <title>RoadMap of JE_Aether</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta charset="UTF-8">
-    <meta name="author" content="JE_Aether">
-    <meta name="description" content="Home page">
-    <meta name="keywords" content="Homepage">
-    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
-    <link rel="stylesheet" href="CSS-File/indext.css">
+    <meta charset="UTF-8" />
+    <title>My development roadmap | JE_Aether</title>
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico" />
+    <meta name="keywords" content="JE_Aether, Home, computer science, web development" />
+    <meta name="description" content="A computer science student’s path from a first HTML page to full-stack development." />
+    <meta name="author" content="JE_Aether" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="CSS-File/site.css" />
+    <link rel="stylesheet" href="CSS-File/indext.css" />
+    <script src="JavaScript/navigation.js" defer="defer"></script>
+    <script src="JavaScript/theme.js" defer="defer"></script>
 </head>
 <body>
-    <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored" width="200" height="200"></div>
-                <div class="TopBar">
-                    <nav>
-                        <ul>
-                            <li class="home"><a href="indext.html"> Home</a></li>
-                            <li class="about"><a href="about.html">About</a></li>
-                            <li class="contact"><a href="contact.html">Contact</a></li>
-                            <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                        </ul>
-                    </nav>
-                </div>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap bar">
+            <a class="brand" href="indext.html"><img src="Images/Logo.png" width="37" height="37" alt="" /> JE_Aether</a>
+            <nav class="nav" id="primary-nav" aria-label="Main navigation">
+                <a href="indext.html" aria-current="page">Home</a>
+                <a href="about.html">About</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="contact.html">Contact</a>
+            </nav>
+            <div class="tools">
+                <button class="tool theme" id="theme-button" type="button" aria-label="Dark theme" title="Toggle dark theme" hidden="hidden">☾</button>
+                <button class="tool menu" id="menu-button" type="button" aria-controls="primary-nav" aria-expanded="true" hidden="hidden">Menu</button>
+            </div>
         </div>
     </header>
-    <main>
-    <div class="MainContent">
-        <div class="Content">
-            <h1>Welcome to My Page</h1>
-            <p>
-                This is my website development for Introduction to Computing as a Computer Science Student.
-                As the years progress, i'll learn stuff while im studying.
-            </p>
-        </div>
-        <div class="Button-Road-Map">
-            <a class="Button-RM" href="roadmap.html">Roadmap</a>
-        </div>
-    </div>
+    <main id="main" class="wrap hero">
+        <section>
+            <p class="kicker">Introduction to Computing</p>
+            <h1>My path to <em>full stack.</em></h1>
+            <p class="lead">I’m JE_Aether, a computer science student. This is where I practice building for the web and keep track of what I want to learn next.</p>
+            <a class="button" href="roadmap.html">Explore my roadmap <span aria-hidden="true">→</span></a>
+            <a class="secondary" href="about.html">About me</a>
+        </section>
+        <section class="preview" aria-labelledby="preview-title">
+            <h2 id="preview-title">The roadmap</h2>
+            <ol>
+                <li><a href="roadmap.html#phase-1"><span class="phase">Phase 1</span> Foundation <span class="arrow" aria-hidden="true">↗</span></a></li>
+                <li><a href="roadmap.html#phase-2"><span class="phase">Phase 2</span> Design skills <span class="arrow" aria-hidden="true">↗</span></a></li>
+                <li><a href="roadmap.html#phase-3"><span class="phase">Phase 3</span> Projects <span class="arrow" aria-hidden="true">↗</span></a></li>
+                <li><a href="roadmap.html#phase-4"><span class="phase">Phase 4</span> Advanced growth <span class="arrow" aria-hidden="true">↗</span></a></li>
+            </ol>
+        </section>
     </main>
+    <footer class="wrap foot">
+        <span>JE_Aether · Introduction to Computing</span>
+        <a href="contact.html">Get in touch <span aria-hidden="true">↗</span></a>
+    </footer>
 </body>
 </html>
