@@ -4,72 +4,53 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="JE_Aether">
-    <meta name="description" content="Contact page">
+    <meta name="description" content="Draft a question about a class or room in the SCL contact preview.">
     <meta name="keywords" content="Contact Page">
     <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
-    <title>Contact | JE_Aether</title>
+    <title>Contact | Schedule Class Location - AE</title>
+    <link rel="stylesheet" href="CSS-File/site.css">
     <link rel="stylesheet" href="CSS-File/contact.css">
+    <script src="js/contact.js" defer></script>
 </head>
 <body>
+    <a class="skip-link" href="#content">Skip to content</a>
     <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored logo" width="200" height="200"></div>
-            <div class="TopBar">
-                <nav>
-                    <ul>
-                        <li class="home"><a href="indext.html">Home</a></li>
-                        <li class="about"><a href="about.html">About</a></li>
-                        <li class="contact"><a href="contact.html">Contact</a></li>
-                        <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                    </ul>
-                </nav>
-            </div>
+        <div class="wrap header-row">
+            <a class="brand" href="indext.html">
+                <img src="Images/Logo.png" alt="" width="52" height="52">
+                <span>Schedule Class Location - AE</span>
+            </a>
+            <nav>
+                <a href="schedule.html">Schedule</a>
+                <a href="indext.html">Home</a>
+                <a href="about.html">About</a>
+                <a href="contact.html" aria-current="page">Contact</a>
+                <a href="login.html">Login</a>
+            </nav>
         </div>
     </header>
 
-    <main class="contact-page">
-        <section class="contact-shell">
-            <div class="contact-copy">
-                <p class="eyebrow">Contact</p>
-                <h1>Let’s build something meaningful.</h1>
-                <p>
-                    Whether you're interested in collaboration, feedback, or a quick conversation,
-                    I would love to hear from you.
-                </p>
-
-                <ul class="contact-list">
-                    <li>Email: hello@jeaether.com</li>
-                    <li>Location: Philippines</li>
-                    <li>Availability: Open for project discussions</li>
-                </ul>
-            </div>
-
-            <div class="contact-form-panel">
-                <form class="contact-form">
-                    <div class="form-row">
-                        <label>
-                            First Name
-                            <input type="text" name="firstName" placeholder="Your first name">
-                        </label>
-                        <label>
-                            Last Name
-                            <input type="text" name="lastName" placeholder="Your last name">
-                        </label>
-                    </div>
-
-                    <label>
-                        Email
-                        <input type="email" name="email" placeholder="you@example.com">
-                    </label>
-
-                    <label>
-                        Message
-                        <textarea name="message" placeholder="Write your message here..."></textarea>
-                    </label>
-
-                    <button type="submit">Send Message</button>
-                </form>
-            </div>
+    <main id="content" class="wrap page-grid">
+        <div>
+            <h1>Contact</h1>
+            <p class="lead">Have a question about a class or a room? Include the course and day so the schedule team can identify the entry.</p>
+        </div>
+        <section class="panel" aria-labelledby="contact-title">
+            <h2 id="contact-title">Draft a message</h2>
+            <p>This preview keeps your draft on this page. Message delivery is a future feature.</p>
+            <form id="contact-form">
+                <label for="email">Your email</label>
+                <input id="email" type="email" autocomplete="email" required>
+                <label for="message">Message</label>
+                <textarea id="message" rows="4" required></textarea>
+                <button class="button" type="submit" disabled>Preview message</button>
+                <noscript>Enable JavaScript to preview your draft.</noscript>
+            </form>
+            <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
+                <h3 id="draft-title" tabindex="-1">Your draft</h3>
+                <p id="draft-email"></p>
+                <p id="draft-message"></p>
+            </section>
         </section>
     </main>
 </body>

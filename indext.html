@@ -1,44 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>RoadMap of JE_Aether</title>
+    <title>Home | Schedule Class Location - AE</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta charset="UTF-8">
     <meta name="author" content="JE_Aether">
-    <meta name="description" content="Home page">
+    <meta name="description" content="Explore a sample class timetable with meeting times, campus buildings, and room numbers.">
     <meta name="keywords" content="Homepage">
     <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
+    <link rel="stylesheet" href="CSS-File/site.css">
     <link rel="stylesheet" href="CSS-File/indext.css">
 </head>
 <body>
+    <a class="skip-link" href="#content">Skip to content</a>
     <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored" width="200" height="200"></div>
-                <div class="TopBar">
-                    <nav>
-                        <ul>
-                            <li class="home"><a href="indext.html"> Home</a></li>
-                            <li class="about"><a href="about.html">About</a></li>
-                            <li class="contact"><a href="contact.html">Contact</a></li>
-                            <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                        </ul>
-                    </nav>
-                </div>
+        <div class="wrap header-row">
+            <a class="brand" href="indext.html">
+                <img src="Images/Logo.png" alt="" width="52" height="52">
+                <span>Schedule Class Location - AE</span>
+            </a>
+            <nav>
+                <a href="schedule.html">Schedule</a>
+                <a href="indext.html" aria-current="page">Home</a>
+                <a href="about.html">About</a>
+                <a href="contact.html">Contact</a>
+                <a href="login.html">Login</a>
+            </nav>
         </div>
     </header>
-    <main>
-    <div class="MainContent">
-        <div class="Content">
-            <h1>Welcome to My Page</h1>
-            <p>
-                This is my website development for Introduction to Computing as a Computer Science Student.
-                As the years progress, i'll learn stuff while im studying.
-            </p>
-        </div>
-        <div class="Button-Road-Map">
-            <a class="Button-RM" href="roadmap.html">Roadmap</a>
-        </div>
-    </div>
+
+    <main id="content" class="wrap">
+        <section class="home-intro" id="schedule">
+            <div>
+                <h1>Find your next class.</h1>
+                <p class="lead">Explore the weekly timetable, then try the sample map. Select the Science Hall pin to see which class meets there.</p>
+                <a class="button" href="schedule.html">View timetable <span aria-hidden="true">→</span></a>
+            </div>
+            <figure class="campus-preview">
+                <figcaption>Campus map <small>Fictional example</small></figcaption>
+                <div class="campus-map">
+                    <div class="campus-quad" aria-hidden="true">Quad</div>
+                    <div class="north-hall" aria-hidden="true">North Hall</div>
+                    <div class="science-building" aria-hidden="true"></div>
+                    <span class="campus-walk" aria-hidden="true">College Walk</span>
+                    <details class="map-place">
+                        <summary aria-label="Science Hall class details">
+                            <span class="map-pin" aria-hidden="true"></span>
+                            <span class="place-name">Science Hall</span>
+                        </summary>
+                        <div class="place-card">
+                            <strong>Biology · Room 204</strong>
+                            <span>Monday, 8:00–9:30 AM</span>
+                        </div>
+                    </details>
+                </div>
+            </figure>
+        </section>
     </main>
 </body>
 </html>

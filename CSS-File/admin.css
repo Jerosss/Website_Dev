@@ -1,0 +1,21 @@
+.admin h1 { font-size: clamp(2.8rem, 5vw, 4.5rem); }
+.admin main { padding-block: 2.5rem 5rem; }
+.admin .context { color: var(--muted); margin: 0 0 .3rem; }
+.admin .tabs { border-block: 1px solid var(--line); margin: 1.5rem 0; padding: .5rem 0; }
+.admin .admin-grid { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr); gap: 1.5rem; align-items: start; }
+.admin .panels { display: grid; gap: 1.5rem; }
+.admin .panel { min-width: 0; padding: clamp(1rem, 3vw, 2rem); }
+.admin .panel a { color: var(--green); text-underline-offset: .2em; }
+.admin .panel a[aria-current=true] { font-weight: bold; }
+.admin .panel li, .admin summary { overflow-wrap: anywhere; }
+.admin select { display: block; width: 100%; margin: .2rem 0 .65rem; padding: .65rem; border: 1px solid #83968c; border-radius: .25rem; background: white; color: var(--ink); font: inherit; }
+.admin fieldset { min-width: 0; padding: 1rem; border: 1px solid var(--line); }
+.admin fieldset label { display: block; }
+.admin legend { font-weight: 600; padding: 0 .3rem; }
+.admin details { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+.admin summary { cursor: pointer; font-weight: 600; }
+.admin .assignments { list-style: none; padding: 0; }
+.admin .assignments li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--line); padding: .5rem 0; }
+.admin .assignments form, .admin header form { margin: 0; }
+.admin header button, .admin .assignments button { background: transparent; color: var(--green); border: 1px solid var(--line); border-radius: .3rem; padding: .4rem .8rem; min-height: 2.5rem; font: inherit; cursor: pointer; }
+@media (max-width: 44rem) { .admin .admin-grid { grid-template-columns: 1fr; } }
