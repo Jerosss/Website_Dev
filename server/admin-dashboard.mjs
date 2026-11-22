@@ -23,7 +23,7 @@ function field(value, label, max = 160) {
 function record(db, table, value, role) {
     // Table and role names are selected by the handlers, never supplied by the browser.
     const columns = table === 'accounts' ? 'id,login,role,section_id' : '*';
-    const query = `SELECT ${columns} FROM ${table} WHERE id=?` + (role ? ' AND role=?' : '');
+    const query = `SELECT ${columns} FROM ${table} WHERE id=?` + (['accounts','sections'].includes(table) ? ' AND archived=0' : '') + (role ? ' AND role=?' : '');
     const row = db.prepare(query).get(id(value), ...(role ? [role] : []));
     if (!row) fail(404, 'The selected record is unavailable.');
     return row;
@@ -66,7 +66,7 @@ ${content}</main></body></html>`;
 }
 
 function catalog(db, table) {
-    const rows = db.prepare(`SELECT id,name FROM ${table} ORDER BY name COLLATE NOCASE,id`).all();
+    const rows = db.prepare(`SELECT id,name FROM ${table}${table === 'sections' ? ' WHERE archived=0' : ''} ORDER BY name COLLATE NOCASE,id`).all();
     if (table === 'offerings') {
         for (const row of rows) row.name = `${row.name} · #${row.id}`;
     }
@@ -106,7 +106,7 @@ function linksEditor(db, key, kind, csrf) {
 
 function accountsPage(db, view, key, csrf) {
     const role = view === 'students' ? 'student' : 'teacher';
-    const rows = db.prepare('SELECT id,login AS name FROM accounts WHERE role=? ORDER BY login COLLATE NOCASE').all(role);
+    const rows = db.prepare('SELECT id,login AS name FROM accounts WHERE role=? AND archived=0 ORDER BY login COLLATE NOCASE').all(role);
     const account = key ? record(db,'accounts',key,role) : null;
     const heading = account ? `Edit ${role}` : `Create ${role}`;
     const edit = form('account',csrf,hidden('role',role) + (account ? hidden('id',account.id) : '') +
@@ -118,7 +118,7 @@ function accountsPage(db, view, key, csrf) {
 function meetingsEditor(db, offering, csrf) {
     const rows = db.prepare('SELECT * FROM meetings WHERE offering_id=? ORDER BY weekday,start_time,id').all(offering);
     function editor(meeting) {
-        return form('meeting',csrf,hidden('offering',offering) + (meeting ? hidden('id',meeting.id) : '') +
+        return form('meeting',csrf,hidden('offering',offering) + (meeting ? hidden('id',meeting.id) + hidden('recurring_version',meeting.version) : '') +
             select('Weekday','weekday',weekdays.slice(1).map((d,i) => [i+1,d]),meeting?.weekday ?? 1) +
             input('Start time','start_time',meeting?.start_time,'time') + input('End time','end_time',meeting?.end_time,'time') +
             input('Building','building',meeting?.building) + input('Room','room',meeting?.room), meeting ? 'Save recurring meeting' : 'Add meeting');
@@ -143,11 +143,11 @@ function conflictsPage(db) {
             CASE WHEN trim(a.building)=trim(b.building) COLLATE NOCASE AND trim(a.room)=trim(b.room) COLLATE NOCASE
                 THEN a.building || ', ' || a.room END AS shared_room,
             (SELECT group_concat(t.login, ', ') FROM teaching_assignments ta JOIN teaching_assignments tb USING (teacher_id)
-             JOIN accounts t ON t.id=ta.teacher_id WHERE ta.offering_id=a.offering_id AND tb.offering_id=b.offering_id) AS teachers,
+             JOIN accounts t ON t.id=ta.teacher_id WHERE t.archived=0 AND ta.offering_id=a.offering_id AND tb.offering_id=b.offering_id) AS teachers,
             (SELECT group_concat(s.login, ', ') FROM student_offerings sa JOIN student_offerings sb USING (student_id)
-             JOIN accounts s ON s.id=sa.student_id WHERE sa.offering_id=a.offering_id AND sb.offering_id=b.offering_id) AS students,
+             JOIN accounts s ON s.id=sa.student_id WHERE s.archived=0 AND sa.offering_id=a.offering_id AND sb.offering_id=b.offering_id) AS students,
             (SELECT group_concat(s.name, ', ') FROM section_offerings sa JOIN section_offerings sb USING (section_id)
-             JOIN sections s ON s.id=sa.section_id WHERE sa.offering_id=a.offering_id AND sb.offering_id=b.offering_id) AS sections
+             JOIN sections s ON s.id=sa.section_id WHERE s.archived=0 AND sa.offering_id=a.offering_id AND sb.offering_id=b.offering_id) AS sections
         FROM meetings a JOIN meetings b ON b.id>a.id AND a.weekday=b.weekday AND a.start_time<b.end_time AND b.start_time<a.end_time
         JOIN offerings oa ON oa.id=a.offering_id JOIN offerings ob ON ob.id=b.offering_id
         WHERE shared_room IS NOT NULL OR teachers IS NOT NULL OR students IS NOT NULL OR sections IS NOT NULL OR oa.id=ob.id
@@ -165,8 +165,19 @@ function renderAdmin(db, query, csrf) {
     const view = query.get('view') || 'students';
     if (!Object.hasOwn(views,view)) fail(404,'Admin page unavailable.');
     const key = query.get('id');
+    const manageable = ['students','teachers','sections'].includes(view);
+    const kind = view.slice(0,-1);
+    const archiveForm = (action,recordId,label) => form(action,csrf,hidden('kind',kind) + hidden('id',recordId) +
+        (action === 'archive' ? '<label><input type="checkbox" name="confirm" value="yes" required> Confirm archive</label>' : ''),label);
+    if (manageable && query.get('status') === 'archived') {
+        const rows = kind === 'section' ? db.prepare('SELECT id,name FROM sections WHERE archived=1 ORDER BY name').all() :
+            db.prepare('SELECT id,login AS name FROM accounts WHERE archived=1 AND role=? ORDER BY login').all(kind);
+        return page(view,csrf,'Archived '+view,`<a href="${url(view)}">View active ${view}</a><ul>${rows.map(row =>
+            '<li>'+escape(row.name)+archiveForm('restore',row.id,'Restore '+kind)+'</li>').join('') || '<li>No archived records.</li>'}</ul>`);
+    }
     const content = view === 'conflicts' ? conflictsPage(db) : view === 'students' || view === 'teachers' ? accountsPage(db,view,key,csrf) : catalogPage(db,view,key,csrf);
-    return page(view,csrf,views[view],content);
+    return page(view,csrf,views[view],(manageable ? `<a href="${url(view)}&amp;status=archived">View archived ${view}</a>` : '') +
+        content + (manageable && key ? archiveForm('archive',key,'Archive '+kind) : ''));
 }
 
 function saveAccount(db, fields) {
@@ -227,11 +238,14 @@ function saveMeeting(db, fields) {
     if (fields.get('id')) {
         const meeting = record(db,'meetings',fields.get('id'));
         if (meeting.offering_id !== offering.id) fail(404,'This offering does not have that meeting.');
+        if (fields.get('recurring_version') !== String(meeting.version)) {
+            fail(409,'This recurring meeting changed. Reopen the offering before saving.');
+        }
         if (weekday !== meeting.weekday) {
             const change = db.prepare("SELECT original_date FROM meeting_changes WHERE meeting_id=? AND status<>'normal' ORDER BY original_date LIMIT 1").get(meeting.id);
             if (change) fail(409,`Restore the dated change for ${change.original_date} in the meeting editor before changing the recurring weekday.`);
         }
-        db.prepare('UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=? WHERE id=?').run(...values,meeting.id);
+        db.prepare('UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,version=version+1 WHERE id=?').run(...values,meeting.id);
     } else {
         db.prepare('INSERT INTO meetings(weekday,start_time,end_time,building,room,offering_id) VALUES (?,?,?,?,?,?)').run(...values,offering.id);
     }
@@ -306,6 +320,22 @@ function manageAdmin(db, fields, csrf) {
     try {
         let result;
         switch (action) {
+            case 'archive':
+            case 'restore': {
+                const archive = action === 'archive';
+                const kind = fields.get('kind');
+                const key = id(fields.get('id'));
+                if (!['student','teacher','section'].includes(kind)) fail(400,'Choose a valid record type.');
+                if (archive && fields.get('confirm') !== 'yes') fail(400,'Confirm the archive first.');
+                if (archive && kind === 'section' && db.prepare('SELECT 1 FROM accounts WHERE section_id=?').get(key))
+                    fail(409,'Move enrolled students before archiving this section. Restore archived students first if needed.');
+                const update = kind === 'section'
+                    ? db.prepare('UPDATE sections SET archived=? WHERE id=? AND archived=?').run(+archive,key,+!archive)
+                    : db.prepare('UPDATE accounts SET archived=?,session_version=session_version+1 WHERE id=? AND archived=? AND role=?').run(+archive,key,+!archive,kind);
+                if (!update.changes) fail(409,'This record is unavailable or has changed.');
+                result = {location:url(kind+'s')+(archive ? '&status=archived' : '')};
+                break;
+            }
             case 'account': result = saveAccount(db,fields); break;
             case 'section': result = saveName(db,fields,'sections'); break;
             case 'offering': result = saveName(db,fields,'offerings'); break;

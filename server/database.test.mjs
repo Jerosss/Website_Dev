@@ -86,7 +86,7 @@ test("student enrollment merges section and individual offerings and enforces ro
 
 test("operator CLI initializes, provisions, assigns, and resets without printing the password", t => {
     const path = join(temporaryDirectory(t), "private", "scl.db");
-    const setup = fileURLToPath(new URL("setup.mjs", import.meta.url));
+    const setup = fileURLToPath(new URL("manage-database.mjs", import.meta.url));
     function command(args, password) {
         const result = spawnSync(process.execPath, [setup, ...args], {
             encoding: "utf8", env: { ...process.env, SCL_DB_PATH: path, SCL_SETUP_PASSWORD: password || "" },

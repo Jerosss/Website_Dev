@@ -3,15 +3,15 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { openDatabase, setAccount, verifyAccount, defaultDatabasePath } from "./database.mjs";
 import { publishChange, renderEditor, renderSchedule } from "./timetable.mjs";
-import { manageAdmin, renderAdmin } from "./admin.mjs";
+import { manageAdmin, renderAdmin } from "./admin-dashboard.mjs";
 
 const siteRoot = new URL("../", import.meta.url);
 const assets = new Set([
     "/Images/Logo.png", "/Images/Logo-Icon.ico", "/CSS-File/site.css",
     "/CSS-File/schedule.css", "/CSS-File/login.css",
 ]);
-const publicFiles = new Set([...assets, "/about.html", "/contact.html", "/indext.html",
-    "/CSS-File/about.css", "/CSS-File/contact.css", "/CSS-File/indext.css", "/js/contact.js", "/js/schedule.js"]);
+const publicFiles = new Set([...assets, "/about.html", "/contact.html", "/home.html",
+    "/CSS-File/about.css", "/CSS-File/contact.css", "/CSS-File/home.css", "/js/contact.js", "/js/schedule.js"]);
 const adminFiles = new Set([...assets, "/CSS-File/admin.css"]);
 const schedulePaths = new Set(["/", "/index.html", "/schedule", "/schedule.html"]);
 const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8",
@@ -35,6 +35,7 @@ async function loginPage(admin, error = "") {
     let page = template.replace("<!-- login-feedback -->", error ? `<p role="alert" class="feedback">${error}</p>` : "");
     if (admin) {
         page = page.replace(/<nav>[\s\S]*?<\/nav>/, "")
+            .replace('class="brand" href="home.html"', 'class="brand" href="/"')
             .replace(/<a class="text-link"[^>]*>[\s\S]*?<\/a>/, "")
             .replace("<h1>Campus login</h1>", "<h1>Admin login</h1>")
             .replace(/<p class="lead">[^<]*<\/p>/, '<p class="lead">Sign in with the administrator account linked to your Tailscale identity.</p>');
@@ -62,7 +63,7 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
     const attempts = new Map();
     const cookieName = (secureCookies ? "__Host-" : "") + (admin ? "scl_admin" : "scl_session");
     const flags = "Path=/; HttpOnly; SameSite=Lax" + (secureCookies ? "; Secure" : "");
-    const findAccount = db.prepare("SELECT id,login,role,section_id,tailscale_login,password_hash FROM accounts WHERE id=?");
+    const findAccount = db.prepare("SELECT id,login,role,section_id,tailscale_login,password_hash,session_version FROM accounts WHERE id=? AND archived=0");
     const findAdmin = db.prepare("SELECT id FROM accounts WHERE role='admin' AND lower(tailscale_login)=?");
     const cookiePattern = new RegExp(`(?:^|;\\s*)${cookieName}=([a-f0-9]{64})(?:;|$)`);
 
@@ -73,6 +74,7 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
         res.setHeader("X-Frame-Options", "DENY");
         const url = new URL(req.url, "http://localhost");
         const path = url.pathname;
+    if (!admin && req.method === "GET" && ["/indext","/indext.html"].includes(path)) return redirect(res,"/home.html"+url.search);
         const identity = String(req.headers["tailscale-user-login"] || "").trim().toLowerCase();
         if (admin) {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
@@ -85,11 +87,11 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
             if (!session) return null;
             const account = findAccount.get(session.id);
             if (session.expires <= Date.now() || !account || account.password_hash !== session.passwordHash ||
-                account.role !== session.role || (admin && account.tailscale_login?.toLowerCase() !== identity)) {
+                account.session_version !== session.version || account.role !== session.role || (admin && account.tailscale_login?.toLowerCase() !== identity)) {
                 sessions.delete(token);
                 return null;
             }
-            const { password_hash, ...safeAccount } = account;
+            const { password_hash, session_version, ...safeAccount } = account;
             return { account: safeAccount, csrf: session.csrf };
         }
 
@@ -155,7 +157,7 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
             attempts.delete(key);
             sessions.delete(token);
             const next = randomBytes(32).toString("hex");
-            sessions.set(next, { id: account.id, role: account.role, passwordHash: findAccount.get(account.id).password_hash,
+            sessions.set(next, { version:findAccount.get(account.id).session_version, id: account.id, role: account.role, passwordHash: findAccount.get(account.id).password_hash,
                 csrf: randomBytes(24).toString("hex"), expires: Date.now() + sessionSeconds * 1000 });
             res.setHeader("Set-Cookie", `${cookieName}=${next}; Max-Age=${sessionSeconds}; ${flags}`);
             return redirect(res, admin ? "/admin" : account.role === "teacher" ? "/login.html" : "/schedule.html");

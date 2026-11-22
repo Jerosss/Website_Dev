@@ -18,7 +18,9 @@ test("staff management is owner-only on both reads and writes",async () => {
 });
 test("an administrative write requires the session CSRF and same origin",async () => {
     const {send,writes} = fixture();
-    for (const [origin,csrf,status] of [[host,"bad",403],["https://other.example","test-token",403],[host,"test-token",303]]) {
+    const formPage = await send("/accounts");
+    assert.equal(formPage.headers.get("Referrer-Policy"),"same-origin");
+    for (const [origin,csrf,status] of [[host,"bad",403],["null","test-token",403],["https://other.example","test-token",403],[host,"test-token",303]]) {
         const res = await send("/accounts",{method:"POST",headers:{Origin:origin},body:new URLSearchParams({csrf})});
         assert.equal(res.status,status);
         assert.equal(res.headers.get("Cache-Control"),"no-store");

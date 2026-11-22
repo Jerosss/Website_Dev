@@ -77,6 +77,7 @@ async function updateMeeting(db, account, form) {
 }
 async function route(req, env) {
     const url = new URL(req.url);
+    if (req.method === "GET" && ["/indext","/indext.html"].includes(url.pathname)) return go("/home.html"+url.search);
     const path = url.pathname.replace(/\/$/,"");
     const schedule = ["/schedule","/schedule.html"].includes(path);
     const login = ["/login","/login.html"].includes(path);
@@ -91,16 +92,17 @@ async function route(req, env) {
         const id = String(form.get("studentId") || "").trim();
         const password = String(form.get("password") || "");
         if (id.length>100 || Buffer.byteLength(password)>1024) return loginPage("Invalid account ID or password.",401);
-        const a = await db.prepare("SELECT id,role,password_hash FROM accounts WHERE login=? AND role IN ('student','teacher')").bind(id).first();
+        const a = await db.prepare("SELECT id,role,password_hash FROM accounts WHERE login=? AND archived=0 AND role IN ('student','teacher')").bind(id).first();
         const hash = a?.password_hash.match(/^scrypt\$([a-f0-9]{32})\$([a-f0-9]{64})$/);
         const actual = scryptSync(password,Buffer.from(hash?.[1] || "00".repeat(16),"hex"),32);
         if (!hash || !timingSafeEqual(actual,Buffer.from(hash[2],"hex"))) return loginPage("Invalid account ID or password.",401);
         const token = randomBytes(32).toString("hex");
-        await db.batch([db.prepare("DELETE FROM campus_sessions WHERE expires<=? OR token_hash=?").bind(Date.now(),digest(raw || "")),
-            db.prepare("INSERT INTO campus_sessions VALUES(?,?,?,?,?)").bind(digest(token),a.id,digest(a.password_hash),randomBytes(24).toString("hex"),Date.now()+3600000)]);
+        const [,session] = await db.batch([db.prepare("DELETE FROM campus_sessions WHERE expires<=? OR token_hash=?").bind(Date.now(),digest(raw || "")),
+            db.prepare("INSERT INTO campus_sessions SELECT ?1,?2,?3,?4,?5 FROM accounts WHERE id=?2 AND archived=0 AND password_hash=?6").bind(digest(token),a.id,digest(a.password_hash),randomBytes(24).toString("hex"),Date.now()+3600000,a.password_hash)]);
+        if (!session.meta.changes) return loginPage("Invalid account ID or password.",401);
         return go(a.role === "teacher"?"/login.html":"/schedule.html",cookie+"="+token+"; Max-Age=3600; "+flags);
     }
-    const account = raw && await db.prepare("SELECT a.id,a.role,a.password_hash,s.credential,s.csrf FROM campus_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires>? AND a.role IN ('student','teacher')").bind(digest(raw),Date.now()).first();
+    const account = raw && await db.prepare("SELECT a.id,a.role,a.password_hash,s.credential,s.csrf FROM campus_sessions s JOIN accounts a ON a.id=s.account_id WHERE a.archived=0 AND s.token_hash=? AND s.expires>? AND a.role IN ('student','teacher')").bind(digest(raw),Date.now()).first();
     if (!account || account.credential !== digest(account.password_hash)) return login && req.method==="GET" ? loginPage() : go("/login.html");
     if (req.method==="GET") {
         if (account.role==="teacher") return login ? teacherPage(db,account,url.searchParams) : go("/login.html");

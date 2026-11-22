@@ -26,17 +26,24 @@ export async function accountsPage(db, actor, query) {
     const key = query.get("id") ? id(query.get("id")) : null;
     const role = view === "students" ? "student" : "teacher";
     const sectionsView = view === "sections";
+    const archived = Number(query.get("status") === "archived");
+    const statusQuery = archived ? "&amp;status=archived" : "";
     const [list,sections,offerings] = await db.batch([
-        sectionsView ? db.prepare("SELECT id,name FROM sections ORDER BY name") :
-            db.prepare("SELECT id,login AS name,section_id FROM accounts WHERE role=? ORDER BY login").bind(role),
-        db.prepare("SELECT id,name FROM sections ORDER BY name"),
+        sectionsView ? db.prepare("SELECT id,name FROM sections WHERE archived=? ORDER BY name").bind(archived) :
+            db.prepare("SELECT id,login AS name,section_id FROM accounts WHERE role=? AND archived=? ORDER BY login").bind(role,archived),
+        db.prepare("SELECT id,name FROM sections WHERE archived=0 ORDER BY name"),
         db.prepare("SELECT id,name FROM offerings ORDER BY name COLLATE NOCASE,id")
     ]);
     const target = list.results.find(r => r.id === key);
     if (key && !target) fail(404,"The selected record is unavailable.");
     const kind = sectionsView ? "section" : role;
     const nav = ["students","teachers","sections"].map(v => `<a href="/accounts?view=${v}"${v === view ? ' aria-current="page"' : ''}>${v[0].toUpperCase() + v.slice(1)}</a>`).join(" ");
-    const directory = list.results.map(r => `<li><a href="/accounts?view=${view}&amp;id=${r.id}">${esc(r.name)}</a></li>`).join("");
+    const directory = list.results.map(r => `<li><a href="/accounts?view=${view}${statusQuery}&amp;id=${r.id}">${esc(r.name)}</a></li>`).join("");
+    const directoryFilter = archived ? `<a href="/accounts?view=${view}">View active ${view}</a>` : `<a href="/accounts?view=${view}&amp;status=archived">View archived ${view}</a>`;
+    const control = key ? form(actor,archived ? "restore" : "archive",
+        hidden("kind",kind) + hidden("id",key) + (archived ? "" : '<label><input type="checkbox" name="confirm" value="yes" required> Confirm archive</label>'),
+        (archived ? "Restore " : "Archive ") + kind) : "";
+    if (archived) return `<nav class="tabs">${nav}</nav><section class="panel"><h2>Archived ${view}</h2>${directoryFilter}<ul>${directory || "<li>No archived records.</li>"}</ul>${target ? "<h3>" + esc(target.name) + "</h3>" + control : ""}</section>`;
     const recordForm = sectionsView ? form(actor,"section",(key ? hidden("id",key) : "") +
         `<label>Section name<input name="name" maxlength="160" value="${esc(target?.name)}" required></label>`, key ? "Save section" : "Create section") :
         form(actor,"account",hidden("role",role) + (key ? hidden("id",key) : "") +
@@ -59,7 +66,7 @@ export async function accountsPage(db, actor, query) {
                 hidden("offering",r.id) + hidden("operation","remove"),"Remove")).join("") +
             (choices.length ? form(actor,action,hidden(kind,key) + hidden("operation","add") + select("Offering","offering",choices,choices[0][0]),"Add offering") : "");
     }
-    return `<nav class="tabs" aria-label="Account types">${nav}</nav><div class="admin-grid"><section class="panel"><h2>${view[0].toUpperCase() + view.slice(1)}</h2><ul>${directory}</ul><a href="/accounts?view=${view}">Create ${kind}</a></section><section class="panel"><h2>${key ? "Edit" : "Create"} ${kind}</h2>${recordForm}${details}</section></div>`;
+    return `<nav class="tabs" aria-label="Account types">${nav}</nav><div class="admin-grid"><section class="panel"><h2>${view[0].toUpperCase() + view.slice(1)}</h2>${directoryFilter}<ul>${directory}</ul><a href="/accounts?view=${view}">Create ${kind}</a></section><section class="panel"><h2>${key ? "Edit" : "Create"} ${kind}</h2>${recordForm}${details}${control}</section></div>`;
 }
 
 // One query captures the proposed weekly timetable and its dependencies under the same D1 snapshot.
@@ -79,8 +86,8 @@ const snapshotSql = `
         'classes',(SELECT json_group_array(json_array(id,name) ORDER BY id) FROM offerings WHERE id IN included),
         'meetings',(SELECT json_group_array(json_array(m.offering_id,o.name,m.weekday,m.start_time,m.end_time,m.building,m.room)
             ORDER BY m.weekday,m.start_time,m.id) FROM meetings m JOIN offerings o ON o.id=m.offering_id WHERE m.offering_id IN included)
-    ) AS snapshot FROM accounts a WHERE a.id=?1 AND a.role='student'
-    AND (?2 IS NULL OR EXISTS(SELECT 1 FROM sections WHERE id=?2))
+    ) AS snapshot FROM accounts a WHERE a.id=?1 AND a.role='student' AND a.archived=0
+    AND (?2 IS NULL OR EXISTS(SELECT 1 FROM sections WHERE id=?2 AND archived=0))
     AND NOT EXISTS(SELECT id FROM desired EXCEPT SELECT id FROM offerings)`;
 
 async function previewEnrollment(db, actor, fields) {
@@ -128,6 +135,19 @@ export async function accountsAction(db, actor, fields) {
     if (new Set(fields.keys()).size !== [...fields.keys()].length) fail(400,"The form contains a repeated field.");
     const action = fields.get("action");
     try {
+        if (action === "archive" || action === "restore") {
+            const kind = fields.get("kind");
+            if (!["student","teacher","section"].includes(kind)) fail(400,"Choose a valid record type.");
+            const archive = action === "archive";
+            if (archive && fields.get("confirm") !== "yes") fail(400,"Confirm the archive first.");
+            const key = id(fields.get("id"));
+            const statement = kind === "section"
+                ? db.prepare("UPDATE sections SET archived=? WHERE id=? AND archived=?").bind(+archive,key,+!archive)
+                : db.prepare("UPDATE accounts SET archived=? WHERE id=? AND archived=? AND role=?").bind(+archive,key,+!archive,kind);
+            const [,result] = await db.batch([guardAdminWrite(db,actor),statement]);
+            if (!result.meta.changes) fail(409,"This record is unavailable or has changed.");
+            return {redirect:"/accounts?view="+kind+"s"+(archive ? "&status=archived" : "")+"&id="+key};
+        }
         if (action === "preview-enrollment") return await previewEnrollment(db,actor,fields);
         if (action === "save-enrollment") {
             await saveEnrollment(db,actor,fields);
@@ -146,11 +166,11 @@ export async function accountsAction(db, actor, fields) {
                 const salt = randomBytes(16);
                 hash = ["scrypt",salt.toString("hex"),scryptSync(password,salt,32).toString("hex")].join("$");
             }
-            stmt = key ? db.prepare("UPDATE accounts SET login=?,password_hash=coalesce(?,password_hash) WHERE id=? AND role=?").bind(login,hash,key,role) :
+            stmt = key ? db.prepare("UPDATE accounts SET login=?,password_hash=coalesce(?,password_hash) WHERE id=? AND role=? AND archived=0").bind(login,hash,key,role) :
                 db.prepare("INSERT INTO accounts(login,password_hash,role) VALUES(?,?,?)").bind(login,hash,role);
         } else if (action === "section") {
             const name = nameField(fields.get("name"),160);
-            stmt = fields.get("id") ? db.prepare("UPDATE sections SET name=? WHERE id=?").bind(name,id(fields.get("id"))) :
+            stmt = fields.get("id") ? db.prepare("UPDATE sections SET name=? WHERE id=? AND archived=0").bind(name,id(fields.get("id"))) :
                 db.prepare("INSERT INTO sections(name) VALUES(?)").bind(name);
         } else if (action === "assignment" || action === "section-offerings") {
             const teacher = action === "assignment";
@@ -160,8 +180,10 @@ export async function accountsAction(db, actor, fields) {
             const offering = id(fields.get("offering"));
             const operation = fields.get("operation");
             if (!["add","remove"].includes(operation)) fail(400,"Choose an assignment operation.");
-            stmt = operation === "add" ? db.prepare(`INSERT INTO ${table}(${column},offering_id) VALUES(?,?)`).bind(owner,offering) :
-                db.prepare(`DELETE FROM ${table} WHERE ${column}=? AND offering_id=?`).bind(owner,offering);
+            const source = teacher ? "accounts WHERE role='teacher'" : "sections WHERE 1=1";
+            const activeOwner = `SELECT id FROM ${source} AND archived=0 AND id=?`;
+            stmt = operation === "add" ? db.prepare(`INSERT INTO ${table}(${column},offering_id) SELECT id,? FROM (${activeOwner})`).bind(offering,owner) :
+                db.prepare(`DELETE FROM ${table} WHERE offering_id=? AND ${column} IN (${activeOwner})`).bind(offering,owner);
         } else fail(400,"Unknown account action.");
         const [,result] = await db.batch([guardAdminWrite(db,actor),stmt]);
         if (!result.meta.changes) fail(404,"The selected record is unavailable.");
@@ -170,6 +192,7 @@ export async function accountsAction(db, actor, fields) {
         const reason = [error.message,error.cause?.message].join(" ");
         if (reason.includes("admin_write_authorized")) fail(403,"Administrator access required.");
         if (reason.includes("admin_enrollment_preview_stale")) fail(409,"The timetable changed. Preview it again.");
+        if (reason.includes("Move enrolled students")) fail(409,"Move enrolled students before archiving this section. Restore archived students first if needed.");
         if (/constraint failed|Teaching assignments require a teacher/i.test(reason)) fail(409,"This change conflicts with an existing record.");
         throw error;
     }

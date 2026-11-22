@@ -2,7 +2,7 @@ import { esc } from "../server/timetable-view.mjs";
 
 const headers = {
     "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
@@ -39,6 +39,7 @@ export function createAdminWorker(authorize, routes) {
                 if (!actor.csrf || form.get("csrf") !== actor.csrf) return reply("Reopen the form and try again.",403);
                 content = await write(env.DB,actor,form);
                 if (!content) return reply(null,303,{Location:path});
+                if (content.redirect) return reply(null,303,{Location:content.redirect});
             } else return reply("Method unavailable.",405,{Allow:"GET, POST"});
             return reply(page(path,content,actor),200,{"Content-Type":"text/html; charset=utf-8"});
         } catch (error) {

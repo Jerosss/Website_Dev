@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { test } from "node:test";
 import { randomBytes } from "node:crypto";
 import { openDatabase, setAccount } from "./database.mjs";
-import { createSite, createAdminSite } from "./server.mjs";
+import { createSite, createAdminSite } from "./campus-server.mjs";
 
 test("student, teacher and admin sessions use their own permissions", async (t) => {
     const db = openDatabase(":memory:");
@@ -46,7 +46,7 @@ test("student, teacher and admin sessions use their own permissions", async (t) 
     assert.match(editor, /Biology/);
     assert.doesNotMatch(editor, /Mathematics|operator@example.test/);
     const csrf = editor.match(/name="csrf" value="([^"]+)"/)[1];
-    const datedChange = { csrf, meeting_id: "1", original_date: "2026-11-23", version: "0",
+    const datedChange = { csrf, meeting_id: "1", original_date: "2026-11-23", recurring_version: "1", version: "0",
         status: "online", link: "https://example.org/biology" };
     const change = fields => site("/changes", { method: "POST", headers: teacherCookie, body: new URLSearchParams(fields) });
     assert.equal((await change({ ...datedChange, csrf: "" })).status, 403);

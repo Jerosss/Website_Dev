@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openDatabase, setAccount } from "./database.mjs";
 import { renderEditor, renderSchedule, publishChange } from "./timetable.mjs";
+import { manageAdmin } from "./admin-dashboard.mjs";
 
 const params = values => new URLSearchParams(values);
 const monday = "2026-11-23";
 const week = params({ week: monday });
 const selection = params({ meeting_id: "1", original_date: monday });
-const change = values => params({ meeting_id: "1", original_date: monday, version: "0", status: "cancelled", ...values });
+const change = values => params({ meeting_id: "1", original_date: monday, recurring_version: "1", version: "0", status: "cancelled", ...values });
 
 function setup(t) {
     const db = openDatabase(":memory:");
@@ -20,6 +21,20 @@ function setup(t) {
     db.prepare("INSERT INTO teaching_assignments(teacher_id,offering_id) VALUES (?,1)").run(teacher.id);
     return { db, ana, ben, teacher, admin };
 }
+
+test("a teacher must review a recurring room edit before publishing a dated change", t => {
+    const { db, teacher } = setup(t);
+    const datedForm = () => {
+        const page = renderEditor(db, teacher, selection, "token");
+        return change({ recurring_version: /name="recurring_version" value="(\d+)"/.exec(page)?.[1] ?? "" });
+    };
+    const before = datedForm();
+    manageAdmin(db, params({ action:"meeting", id:1, offering:1, recurring_version:1, weekday:1,
+        start_time:"08:00", end_time:"09:30", building:"Science Hall", room:"205" }), "token");
+    assert.throws(() => publishChange(db, teacher, before), { status:409 });
+    publishChange(db, teacher, datedForm());
+    assert.equal(db.prepare("SELECT status FROM meeting_changes WHERE meeting_id=1").get().status,"cancelled");
+});
 
 test("the selected campus week uses the student's effective offerings and all their meeting slots", t => {
     const { db, ana, ben } = setup(t);

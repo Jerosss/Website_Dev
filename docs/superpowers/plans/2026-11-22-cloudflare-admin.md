@@ -10,8 +10,8 @@
 
 ## Accounts and enrollment
 
-- [ ] Implement the accounts page and actions in `cloudflare/admin.mjs`. Only owners can invite or revoke administrators. Invitation acceptance must match the invited email. Check current privileges at write time. Test duplicate invites, replay, and attempted role escalation from a crafted form.
-- [ ] Port student and teacher creation from `server/admin.mjs`, with password hashes compatible with campus login. Support teacher assignments, default sections and individual enrollment adjustments. Preview the effective timetable before saving. Reject a stale preview without partial writes.
+- [ ] Implement the accounts page and actions in `cloudflare/admin-worker.mjs`. Only owners can invite or revoke administrators. Invitation acceptance must match the invited email. Check current privileges at write time. Test duplicate invites, replay, and attempted role escalation from a crafted form.
+- [ ] Port student and teacher creation from `server/admin-dashboard.mjs`, with password hashes compatible with campus login. Support teacher assignments, default sections and individual enrollment adjustments. Preview the effective timetable before saving. Reject a stale preview without partial writes.
 
 ## Scheduling
 

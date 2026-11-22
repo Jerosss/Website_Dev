@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
-import { createSite } from "./server.mjs";
+import { createSite } from "./campus-server.mjs";
 
 test("Schedule requires a current student session", async (t) => {
     const password = randomBytes(18).toString("hex");
@@ -26,7 +26,7 @@ test("Schedule requires a current student session", async (t) => {
         assert.equal(await response.text(), "");
     }
     assert.equal((await request("/server/views/schedule.html")).status, 404);
-    assert.equal((await request("/indext.html")).status, 200);
+    assert.equal((await request("/home.html")).status, 200);
     assert.match(await (await request("/login.html")).text(), /method="post" action="\/login"/);
     const denied = await login("incorrect");
     assert.equal(denied.status, 401);

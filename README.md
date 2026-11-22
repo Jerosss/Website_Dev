@@ -7,7 +7,7 @@ SCL uses a private SQLite database for campus accounts, enrollment, teaching ass
 From the project directory, run:
 
 ```powershell
-node server/server.mjs
+node server/campus-server.mjs
 ```
 
 Open **http://127.0.0.1:3000**. On first start, SCL creates a sample student in Section A and prints its initial password. Save that password. Accounts and timetable edits persist across restarts. Set `SCL_STUDENT_ID` and `SCL_PASSWORD` before the first start to choose the initial credentials. For production, set `NODE_ENV=production`, provide the initial password, and serve the campus listener behind HTTPS.
@@ -16,7 +16,7 @@ Students and teachers use the same Login page. Students see their own weekly sch
 
 ## Open the database
 
-In **DB Browser for SQLite**, choose **Open Database**, select `data/scl.db`, then choose **Browse Data**. The `student_offerings` view shows the combined section and individual enrollments. Tables include `meetings`, `teaching_assignments` and `meeting_changes`. The Node server creates the schema and example classes automatically. To initialize an empty installation without starting HTTP, run `node server/setup.mjs init`. Use `SCL_DB_PATH` to choose another local database file for the campus server, admin server, and setup commands.
+In **DB Browser for SQLite**, choose **Open Database**, select `data/scl.db`, then choose **Browse Data**. The `student_offerings` view shows the combined section and individual enrollments. Tables include `meetings`, `teaching_assignments` and `meeting_changes`. The Node server creates the schema and example classes automatically. To initialize an empty installation without starting HTTP, run `node server/manage-database.mjs init`. Use `SCL_DB_PATH` to choose another local database file for the campus server, admin server, and setup commands.
 
 Keep the live database on the server. Use the operator commands to manage passwords and the web forms to edit schedules. Serve the project through Node so its private files and account checks stay under server control.
 
@@ -26,9 +26,9 @@ Run these commands on the host in PowerShell. Enter a password for the teacher w
 
 ```powershell
 $env:SCL_SETUP_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Teacher password' -AsSecureString)).Password
-node server/setup.mjs account teacher PROF-LEE
+node server/manage-database.mjs account teacher PROF-LEE
 Remove-Item Env:SCL_SETUP_PASSWORD
-node server/setup.mjs assign PROF-LEE 1
+node server/manage-database.mjs assign PROF-LEE 1
 ```
 
 Log in to the campus site as `PROF-LEE`. To check the result, open a separate browser profile as the sample student and select the affected week. To reset an existing password, run the same `account` command with its existing role and login and a new `SCL_SETUP_PASSWORD`. The operator can also create an individual student with `account student STUDENT-ID` or assign an initial home section with `--section 1`.
@@ -41,7 +41,7 @@ The admin process listens on loopback port 3001. Each request must come from the
 
    ```powershell
    $env:SCL_SETUP_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Admin password' -AsSecureString)).Password
-   node server/setup.mjs account admin SCL-ADMIN --tailscale-login admin@example.org
+   node server/manage-database.mjs account admin SCL-ADMIN --tailscale-login admin@example.org
    Remove-Item Env:SCL_SETUP_PASSWORD
    ```
 
@@ -55,7 +55,7 @@ The admin process listens on loopback port 3001. Each request must come from the
 
    ```powershell
    $env:SCL_ADMIN_ORIGIN = 'https://YOUR-HOST.YOUR-TAILNET.ts.net:8443'
-   node server/server.mjs admin
+   node server/campus-server.mjs admin
    ```
 
 4. From the authorized admin's connected device, open the private HTTPS address and log in. Verify that the same URL cannot be used from a disconnected device or by a different Tailscale identity. On the student-facing server, `/admin` should return 404. For a different local listener port, configure `SCL_ADMIN_PORT` and update the Serve target.
@@ -78,14 +78,22 @@ The campus Worker uses `cloudflare/wrangler.jsonc`. The separate admin Worker us
 
 ```powershell
 node --test
+npx.cmd wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc
 npx.cmd wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc
 ```
 
 ### Activate the admin hostname
 
 1. Choose an admin hostname and a verified owner email. Create a Cloudflare Access self-hosted application covering the entire hostname. Configure an Allow policy for approved staff identities with **Require → Gateway**. Restrict device enrollment to approved people. Test access from both an enrolled device and a disconnected device. [Require Gateway](https://developers.cloudflare.com/cloudflare-one/reusable-components/posture-checks/client-checks/require-gateway/)
-2. Set the admin Worker's `TEAM_DOMAIN` to the HTTPS origin of your Cloudflare Access team and `POLICY_AUD` to this application's audience. Put them in the admin Wrangler config's `vars` object. Add the protected hostname under `routes` as a custom domain. Keep `workers_dev` and `preview_urls` false. Confirm that the D1 ID matches the current campus database.
-3. Apply each new migration once. Provision the first owner using their verified email. The generated owner SQL contains identity information and belongs outside public assets. A UTF-8 file avoids Windows PowerShell's default UTF-16 output encoding.
+2. Set the admin Worker's `TEAM_DOMAIN` to the HTTPS origin of your Cloudflare Access team and `POLICY_AUD` to this application's audience. Put them in the admin Wrangler config's `vars` object. Add the protected hostname under `routes` as a custom domain and set `workers_dev` and `preview_urls` to false before deploying. Confirm that the D1 ID matches the current campus database.
+3. For a **new, empty D1 database**, initialize the campus schema and sample classes first. Skip this block for an existing campus database.
+
+```powershell
+node cloudflare/build-campus-assets.mjs
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/build/migrations/0001_campus.sql
+```
+
+   Apply only the outstanding migrations below, in order. Provision the first owner using their verified email. The generated owner SQL contains identity information and belongs outside public assets. A UTF-8 file avoids Windows PowerShell's default UTF-16 output encoding.
 
 ```powershell
 New-Item -ItemType Directory -Path data -Force | Out-Null
@@ -93,8 +101,9 @@ npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0003_admin_access.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0004_meeting_versions.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0005_enrollment_previews.sql
-node cloudflare/bootstrap-owner.mjs YOUR_VERIFIED_EMAIL | Set-Content -Encoding utf8 data/first-owner.sql
-npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file data/first-owner.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0006_archive.sql
+node cloudflare/provision-admin-owner.mjs YOUR_VERIFIED_EMAIL | Set-Content -Encoding utf8 data/provision-first-owner.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file data/provision-first-owner.sql
 npx.cmd wrangler@4 deploy --config cloudflare/wrangler.jsonc
 npx.cmd wrangler@4 deploy --config cloudflare/wrangler.admin.jsonc
 ```

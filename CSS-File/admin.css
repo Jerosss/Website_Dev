@@ -14,6 +14,8 @@
 .admin legend { font-weight: 600; padding: 0 .3rem; }
 .admin details { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; }
 .admin summary { cursor: pointer; font-weight: 600; }
+.admin .removal-confirm { display: flex; align-items: baseline; gap: .5rem; font-weight: normal; }
+.admin .removal-confirm input { width: auto; flex: none; margin: 0; }
 .admin .assignments { list-style: none; padding: 0; }
 .admin .assignments li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--line); padding: .5rem 0; }
 .admin .assignments form, .admin header form { margin: 0; }

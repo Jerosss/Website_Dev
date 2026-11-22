@@ -3,15 +3,93 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { createTestD1 } from "./testing/d1.mjs";
-import { bootstrapSql } from "./bootstrap-owner.mjs";
+import { createTestD1 } from "./testing/d1-test-database.mjs";
+import { bootstrapSql } from "./provision-admin-owner.mjs";
 import { schedulesAction, schedulesPage } from "./admin-schedules.mjs";
+import { createAdminWorker } from "./admin-router.mjs";
 
 registerHooks({ load(url, context, next) {
     if (!url.endsWith(".html")) return next(url, context);
     return { format: "module", shortCircuit: true, source: "export default " + JSON.stringify(readFileSync(new URL(url), "utf8")) };
 } });
-const campus = (await import("./campus.mjs")).default;
+const campus = (await import("./campus-worker.mjs")).default;
+
+function scheduleFixture(t) {
+    const {db, sqlite} = createTestD1();
+    t.after(() => sqlite.close());
+    sqlite.exec(bootstrapSql("owner@school.edu"));
+    const actor = sqlite.prepare("SELECT email, role, account_id AS accountId FROM admin_identities").get();
+    actor.csrf = "fixture";
+    const worker = createAdminWorker(async () => actor, {"/schedules":[schedulesPage, schedulesAction]});
+    const origin = "https://admin.example.edu";
+    const visit = (path, fields) => worker.fetch(new Request(new URL(path, origin), fields && {
+        method:"POST", headers:{Origin:origin}, body:fields
+    }), {DB:db});
+    return {sqlite, visit};
+}
+
+function scheduleForm(page, action, keys = {}) {
+    for (const [html] of page.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)) {
+        const fields = new URLSearchParams();
+        for (const [,name,value] of html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)) fields.set(name,value);
+        if (fields.get("action") === action && Object.entries(keys).every(([key,value]) => fields.get(key) === value)) return fields;
+    }
+    assert.fail("Missing schedule form: " + action);
+}
+
+test("admin opens a date, publishes a move and sees it in the editor and schedule list", async t => {
+    const {visit} = scheduleFixture(t);
+    const original = "2026-11-23";
+    const editor = await (await visit("/schedules?meeting_id=1&original_date="+original)).text();
+    assert.ok(editor.includes("Choose a change"));
+    const fields = scheduleForm(editor,"change");
+    fields.set("status","moved");
+    fields.set("new_date","2026-11-24");
+    fields.set("room","Room 301");
+    const response = await visit("/schedules",fields);
+    assert.equal(response.status,303);
+    const location = response.headers.get("Location");
+    assert.match(location,/meeting_id=1&original_date=2026-11-23/);
+    const saved = await (await visit(location)).text();
+    assert.ok(saved.includes('value="Room 301"'));
+    assert.ok(saved.includes("Rescheduled"));
+    const list = await (await visit("/schedules")).text();
+    assert.ok(list.includes("2026-11-24"));
+    const restore = scheduleForm(saved,"change");
+    restore.set("status","normal");
+    assert.equal((await visit("/schedules",restore)).status,303);
+    assert.ok(!(await (await visit("/schedules")).text()).includes("2026-11-24"));
+});
+
+test("confirmed removals delete individual meetings, sections and subjects through the admin page", async t => {
+    const {sqlite,visit} = scheduleFixture(t);
+    sqlite.exec(`INSERT INTO sections(name) VALUES ('Section B');
+        INSERT INTO accounts(login,role,password_hash,section_id) VALUES ('learner','student','fixture',1);
+        INSERT INTO meeting_changes(meeting_id,original_date,status,updated_by) SELECT 1,'2026-11-23','cancelled',account_id FROM admin_identities`);
+    const page = await (await visit("/schedules")).text();
+    async function remove(action,keys) {
+        const fields = scheduleForm(page,action,keys);
+        assert.equal((await visit("/schedules",fields)).status,400);
+        fields.set("confirm","yes");
+        assert.equal((await visit("/schedules",fields)).status,303);
+        assert.equal((await visit("/schedules",fields)).status,409);
+    }
+    await remove("remove-meeting",{meeting_id:"1"});
+    assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM meeting_changes").get().n,0);
+    assert.ok(sqlite.prepare("SELECT id FROM offerings WHERE id=1").get());
+    const occupied = scheduleForm(page,"remove-section",{section_id:"1"});
+    occupied.set("confirm","yes");
+    assert.equal((await visit("/schedules",occupied)).status,409);
+    assert.equal(sqlite.prepare("SELECT section_id FROM accounts WHERE login='learner'").get().section_id,1);
+    sqlite.exec("UPDATE accounts SET section_id=NULL WHERE login='learner'");
+    await remove("remove-section",{section_id:"1"});
+    assert.equal(sqlite.prepare("SELECT archived FROM sections WHERE id=1").get().archived,1);
+    assert.equal(sqlite.prepare("SELECT section_id FROM accounts WHERE login='learner'").get().section_id,null);
+    await remove("remove-section",{section_id:"2"});
+    await remove("remove-offering",{offering_id:"2"});
+    assert.equal(sqlite.prepare("SELECT id FROM meetings WHERE offering_id=2").get(),undefined);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM meetings").get().n,3);
+});
 
 test("staff publish and restore dated changes in the student campus timetable", async t => {
     const { db, sqlite } = createTestD1();

@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 export const defaultDatabasePath = fileURLToPath(new URL("../data/scl.db", import.meta.url));
-const schemaFile = new URL("schema.sql", import.meta.url);
+const schemaFile = new URL("campus-schema.sql", import.meta.url);
 const accountColumns = "id, login, role, section_id, tailscale_login";
 
 export function openDatabase(path = process.env.SCL_DB_PATH || defaultDatabasePath) {
@@ -15,7 +15,16 @@ export function openDatabase(path = process.env.SCL_DB_PATH || defaultDatabasePa
         db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
         const { user_version: version } = db.prepare("PRAGMA user_version").get();
         if (version === 0) db.exec(readFileSync(schemaFile, "utf8"));
-        else if (version !== 1) throw new Error("This database requires a different SCL schema version.");
+        if (version === 0 || version === 1) {
+            db.exec(readFileSync(new URL("../cloudflare/0004_meeting_versions.sql", import.meta.url), "utf8"));
+            db.exec("PRAGMA user_version = 2");
+        } else if (version !== 2 && version !== 3) throw new Error("This database requires a different SCL schema version.");
+        if (version < 3) {
+            db.exec("ALTER TABLE accounts ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))");
+            db.exec("ALTER TABLE accounts ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0");
+            db.exec("ALTER TABLE sections ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))");
+            db.exec("PRAGMA user_version = 3");
+        }
         db.exec("COMMIT");
         return db;
     } catch (error) {
@@ -37,7 +46,7 @@ export function hashPassword(password) {
 
 export function verifyAccount(db, login, password) {
     if (typeof login !== "string" || !validPassword(password)) return null;
-    const row = db.prepare("SELECT " + accountColumns + ", password_hash FROM accounts WHERE login = ?")
+    const row = db.prepare("SELECT " + accountColumns + ", password_hash FROM accounts WHERE archived=0 AND login = ?")
         .get(login.trim());
     const match = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{64})$/.exec(row?.password_hash ?? "");
     // Unknown logins do the same password work as known logins.

@@ -1,9 +1,9 @@
 import { openDatabase, setAccount } from "./database.mjs";
 
 const usage = [
-    "node server/setup.mjs init",
-    "node server/setup.mjs account <student|teacher|admin> <login> [--section ID | --tailscale-login LOGIN]",
-    "node server/setup.mjs assign <teacher-login> <offering-id>",
+    "node server/manage-database.mjs init",
+    "node server/manage-database.mjs account <student|teacher|admin> <login> [--section ID | --tailscale-login LOGIN]",
+    "node server/manage-database.mjs assign <teacher-login> <offering-id>",
     "Set SCL_SETUP_PASSWORD before creating or resetting an account.",
 ].join("\n");
 

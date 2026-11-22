@@ -48,11 +48,11 @@ function safeLink(value) {
     }
 }
 function layout(template, { title, content, csrf = "", admin = false, schedule = false }) {
-    const home = admin ? "/" : "/indext.html";
+    const home = admin ? "/" : "/home.html";
     const navigation = admin
         ? '<a href="/">Administration</a><a href="/editor" aria-current="page">Meeting editor</a>'
         : `<a href="${schedule ? "/schedule.html" : "/login.html"}" aria-current="page">${schedule ? "Schedule" : "My classes"}</a>
-           <a href="/indext.html">Home</a><a href="/about.html">About</a><a href="/contact.html">Contact</a>`;
+           <a href="/home.html">Home</a><a href="/about.html">About</a><a href="/contact.html">Contact</a>`;
     const fields = { title: esc(title), content, csrf: esc(csrf), home, navigation,
         script: schedule ? '<script src="/js/schedule.js" defer></script>' : "" };
     return template.replace(/\{\{(\w+)\}\}/g, (_, key) => fields[key]);
@@ -144,7 +144,7 @@ function listClasses(offerings, meetings, path) {
     }).join("")}</ul>`;
 }
 const statuses = { normal: "Regular meeting (restore)", cancelled: "Cancelled", online: "Online", moved: "Rescheduled" };
-function editForm(meeting, date, current, csrf, path, postPath = "/changes", hiddenFields = "") {
+function editForm(meeting, date, current, csrf, path, postPath = "/changes", hiddenFields = "", chooseChange = false) {
     const live = current || { status: "normal", version: 0 };
     const label = days[meeting.weekday - 1];
     const field = (name, caption, type, value, extra = "") =>
@@ -153,14 +153,16 @@ function editForm(meeting, date, current, csrf, path, postPath = "/changes", hid
         <p>${label}, ${times(meeting.start_time, meeting.end_time)} · ${esc(meeting.building)}, ${esc(meeting.room)}</p>
         <form method="get" action="${path}#meeting-editor" class="date-picker">
           <input type="hidden" name="meeting_id" value="${meeting.id}">
-          ${field("original_date", `Original meeting date (${label})`, "date", date, "required")}
+          ${field("original_date", `Original meeting date (${label})`, "date", date, 'step="7" required')}
           <button class="button">Open date</button>
         </form>
         <form method="post" action="${esc(postPath)}" class="change-form">${hiddenFields}
           <input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="meeting_id" value="${meeting.id}">
           <input type="hidden" name="original_date" value="${date}"><input type="hidden" name="version" value="${live.version}">
-          <label>Meeting on ${date}<select name="status">${Object.entries(statuses).map(([value, caption]) =>
-                `<option value="${value}"${live.status === value ? " selected" : ""}>${caption}</option>`).join("")}</select></label>
+          ${chooseChange ? `<p>Current status for ${date}: <strong>${live.status === "normal" ? "Regular meeting" : statuses[live.status]}</strong></p>` : ""}
+          <label>Meeting on ${date}<select name="status" required>${chooseChange ? '<option value="" selected disabled>Choose a change</option>' : ""}${Object.entries(statuses).map(([value, caption]) =>
+                `<option value="${value}"${!chooseChange && live.status === value ? " selected" : ""}>${caption}</option>`).join("")}</select></label>
+          ${chooseChange ? "<p>Choose Rescheduled to change the date, time, building, or room.</p>" : ""}
           <fieldset><legend>Online meeting</legend>${field("link", "Meeting link (HTTPS, optional)", "url", live.link, 'maxlength="2048"')}</fieldset>
           <fieldset><legend>Rescheduled meeting</legend>
             ${field("new_date", "New date", "date", live.new_date ?? date)}

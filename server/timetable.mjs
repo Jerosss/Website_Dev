@@ -57,7 +57,8 @@ function renderEditor(db, account, query, csrf, { admin = false, message = "" } 
         const date = query.get("original_date") ?? shiftDate(today, (meeting.weekday - weekday(today) + 7) % 7);
         requireMeetingDate(meeting, date);
         const current = db.prepare("SELECT * FROM meeting_changes WHERE meeting_id=? AND original_date=?").get(meeting.id, date);
-        editor = editForm(meeting, date, current, csrf, path);
+        editor = editForm(meeting, date, current, csrf, path, "/changes",
+            `<input type="hidden" name="recurring_version" value="${meeting.version}">`);
     }
     const notice = message ? `<p role="alert" class="editor-notice">${esc(message)}</p>`
         : query.get("saved") === "1" ? '<p role="status" class="editor-notice">Meeting change published.</p>' : "";
@@ -71,6 +72,11 @@ function publishChange(db, account, form) {
         requireRole(db, account, ["teacher", "admin"]);
         const meeting = findMeeting(db, account, form.get("meeting_id"));
         const date = form.get("original_date");
+        if (form.get("recurring_version") !== String(meeting.version)) {
+            const query = new URLSearchParams({ meeting_id: meeting.id });
+            if (weekday(date) === meeting.weekday) query.set("original_date", date);
+            throw Object.assign(new Error("The recurring meeting changed. Review the current details before publishing."), { status: 409, query });
+        }
         requireMeetingDate(meeting, date);
         const submitted = intField(form.get("version"), 0, "Reopen the meeting date to get its current version.");
         const current = db.prepare("SELECT version FROM meeting_changes WHERE meeting_id=? AND original_date=?").get(meeting.id, date);

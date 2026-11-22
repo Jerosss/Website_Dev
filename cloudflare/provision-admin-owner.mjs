@@ -12,6 +12,6 @@ VALUES ('${email.replaceAll("'", "''")}', 'owner',
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    if (process.argv.length !== 3) throw new Error('Usage: node cloudflare/bootstrap-owner.mjs <verified-owner-email>');
+    if (process.argv.length !== 3) throw new Error('Usage: node cloudflare/provision-admin-owner.mjs <verified-owner-email>');
     process.stdout.write(bootstrapSql(process.argv[2]) + '\n');
 }

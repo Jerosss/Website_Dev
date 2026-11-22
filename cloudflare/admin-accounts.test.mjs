@@ -1,6 +1,6 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import { createTestD1 } from "./testing/d1.mjs";
+import { createTestD1 } from "./testing/d1-test-database.mjs";
 import { accountsPage, accountsAction } from "./admin-accounts.mjs";
 import { verifyAccount } from "../server/database.mjs";
 
@@ -69,4 +69,22 @@ test("single-use previews bind home section and enrollment overrides to the staf
     const stale = await preview();
     sqlite.prepare("DELETE FROM enrollment_adjustments WHERE student_id=? AND offering_id=6").run(student);
     await assert.rejects(act("save-enrollment",{preview:stale}),{status:409});
+});
+
+test("archive hides records, revokes campus sessions and retains teaching assignments on restore",async t => {
+    const {db,sqlite,actor,act} = fixture(t);
+    await act("account",{role:"teacher",login:"ArchivedTeacher",password:"test password"});
+    const {id} = sqlite.prepare("SELECT id FROM accounts WHERE role='teacher'").get();
+    await act("assignment",{teacher:id,offering:2,operation:"add"});
+    sqlite.prepare("INSERT INTO campus_sessions VALUES('session',?,'credential','csrf',1)").run(id);
+    const fields = {kind:"teacher",id,confirm:"yes"};
+    await act("archive",fields);
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM campus_sessions").get().n,0);
+    const list = status => accountsPage(db,actor,new URLSearchParams({view:"teachers",status}));
+    assert.doesNotMatch(await list("active"),/ArchivedTeacher/);
+    assert.match(await list("archived"),/ArchivedTeacher/);
+    await assert.rejects(act("assignment",{teacher:id,offering:2,operation:"remove"}),{status:404});
+    await act("restore",fields);
+    assert.match(await list("active"),/ArchivedTeacher/);
+    assert.equal(sqlite.prepare("SELECT offering_id FROM teaching_assignments WHERE teacher_id=?").get(id).offering_id,2);
 });

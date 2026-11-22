@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
-import { createTestD1 } from './testing/d1.mjs';
+import { createTestD1 } from './testing/d1-test-database.mjs';
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { authorizeAdmin, guardAdminWrite, staffAction } from './admin-access.mjs';
-import { bootstrapSql } from './bootstrap-owner.mjs';
+import { bootstrapSql } from './provision-admin-owner.mjs';
 
 test('Access identity, staff invitations, last owner and immediate revocation', async t => {
     const {sqlite:sql,db} = createTestD1();
@@ -66,7 +66,7 @@ test('parallel bootstrap commands can provision only one owner', async t => {
     const file = join(dir,'admin.sqlite');
     const sqlite = new DatabaseSync(file);
     try {
-        for (const path of ['../server/schema.sql','0003_admin_access.sql'])
+        for (const path of ['../server/campus-schema.sql','0003_admin_access.sql'])
             sqlite.exec(readFileSync(new URL(path,import.meta.url),'utf8'));
         const code = `const db = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
             db.exec('PRAGMA busy_timeout=5000'); db.exec(process.argv[2]); db.close();`;

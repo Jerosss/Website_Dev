@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDatabase, setAccount, verifyAccount } from './database.mjs';
-import { manageAdmin, renderAdmin } from './admin.mjs';
+import { manageAdmin, renderAdmin } from './admin-dashboard.mjs';
 
 function fixture(t) {
     const db = openDatabase(':memory:');
@@ -23,6 +23,19 @@ const csrf = 'current-session';
 const change = (db, action, values) => manageAdmin(db, new URLSearchParams({action, ...values}), csrf);
 const confirm = html => /name="preview" value="([a-f0-9]+)"/.exec(html)[1];
 
+test('a second recurring edit cannot overwrite a room saved after the form opened', t => {
+    const {db, offering} = fixture(t);
+    const {id} = db.prepare('SELECT id FROM meetings WHERE offering_id=?').get(offering);
+    const page = () => renderAdmin(db,new URLSearchParams({view:'offerings',id:offering}),csrf);
+    const version = html => /name="recurring_version" value="(\d+)"/.exec(html)?.[1] ?? '';
+    const fields = {id,offering,weekday:2,start_time:'09:00',end_time:'10:00',building:'Arts',recurring_version:version(page())};
+    change(db,'meeting',{...fields,room:'21'});
+    assert.throws(() => change(db,'meeting',{...fields,room:'22'}), {status:409});
+    assert.equal(db.prepare('SELECT room FROM meetings WHERE id=?').get(id).room,'21');
+    change(db,'meeting',{...fields,recurring_version:version(page()),room:'22'});
+    assert.equal(db.prepare('SELECT room FROM meetings WHERE id=?').get(id).room,'22');
+});
+
 test('administrators can distinguish offerings with the same subject name', t => {
     const {db,student,teacher,offering} = fixture(t);
     const second = Number(db.prepare('INSERT INTO offerings(name) VALUES (?)').run('Drawing <II>').lastInsertRowid);
@@ -37,7 +50,7 @@ test('an active dated change stays editable when an admin revises the recurring 
     const meeting = db.prepare('SELECT id FROM meetings WHERE offering_id=?').get(offering);
     db.prepare("INSERT INTO meeting_changes(meeting_id,original_date,status,updated_by) VALUES (?,'2026-11-24','cancelled',?)")
         .run(meeting.id,admin);
-    const next = {id:meeting.id,offering,weekday:'3',start_time:'09:00',end_time:'10:00',building:'Arts',room:'12'};
+    const next = {id:meeting.id,recurring_version:1,offering,weekday:'3',start_time:'09:00',end_time:'10:00',building:'Arts',room:'12'};
     assert.throws(() => change(db,'meeting',next), e => e.status === 409 && e.message.includes('2026-11-24'));
     assert.equal(db.prepare('SELECT weekday FROM meetings WHERE id=?').get(meeting.id).weekday,2);
     db.prepare("UPDATE meeting_changes SET status='normal' WHERE meeting_id=?").run(meeting.id);
@@ -113,10 +126,26 @@ test('catalog and assignment forms maintain recurring meetings, defaults and con
     change(db,'section',{id:section,name:'Studio'});
     change(db,'offering',{id:offering,name:'Line drawing'});
     const id = db.prepare('SELECT id FROM meetings WHERE offering_id=?').get(offering).id;
-    const meeting = {id,offering,weekday:'5',start_time:'12:00',end_time:'13:00',building:'West Hall',room:'24'};
+    const meeting = {id,recurring_version:1,offering,weekday:'5',start_time:'12:00',end_time:'13:00',building:'West Hall',room:'24'};
     assert.throws(() => change(db,'meeting',{...meeting,end_time:'11:59'}), {status:400});
     change(db,'meeting',meeting);
     const page = renderAdmin(db,new URLSearchParams({view:'offerings',id:offering}),csrf);
     for (const label of ['Line drawing','West Hall','12:00','24']) assert.ok(page.includes(label));
     assert.doesNotMatch(renderAdmin(db,new URLSearchParams({view:'conflicts'}),csrf), /Line drawing/);
+});
+
+test('archive and restore students, teachers and empty sections', t => {
+    const {db,student,teacher,section} = fixture(t);
+    db.prepare('UPDATE accounts SET section_id=? WHERE id=?').run(section,student);
+    assert.throws(() => change(db,'archive',{kind:'section',id:section,confirm:'yes'}),{status:409});
+    db.prepare('UPDATE accounts SET section_id=NULL WHERE id=?').run(student);
+    for (const [kind,id,name] of [['student',student,'Ana'],['teacher',teacher,'Tina'],['section',section,'Garden']]) {
+        const fields = {kind,id,confirm:'yes'};
+        change(db,'archive',fields);
+        if (kind !== 'section') assert.equal(verifyAccount(db,name,'initial pass'),null);
+        const archived = renderAdmin(db,new URLSearchParams({view:kind+'s',status:'archived'}),csrf);
+        assert.ok(archived.includes(name));
+        change(db,'restore',fields);
+        if (kind !== 'section') assert.equal(verifyAccount(db,name,'initial pass').id,id);
+    }
 });
