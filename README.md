@@ -71,3 +71,32 @@ node --test
 ```
 
 Tests use isolated databases and local HTTP listeners. They cover persistence, access permissions, weekly schedules, enrollment previews, immediate publication and stale edits. Live tailnet availability and network policy require the checks in the admin setup above.
+
+## Cloudflare private administration
+
+The campus Worker uses `cloudflare/wrangler.jsonc`. The separate admin Worker uses `cloudflare/wrangler.admin.jsonc` and the same D1 database. Run commands from the project root. Complete the local tests and bundle check first.
+
+```powershell
+node --test
+npx.cmd wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc
+```
+
+### Activate the admin hostname
+
+1. Choose an admin hostname and a verified owner email. Create a Cloudflare Access self-hosted application covering the entire hostname. Configure an Allow policy for approved staff identities with **Require → Gateway**. Restrict device enrollment to approved people. Test access from both an enrolled device and a disconnected device. [Require Gateway](https://developers.cloudflare.com/cloudflare-one/reusable-components/posture-checks/client-checks/require-gateway/)
+2. Set the admin Worker's `TEAM_DOMAIN` to the HTTPS origin of your Cloudflare Access team and `POLICY_AUD` to this application's audience. Put them in the admin Wrangler config's `vars` object. Add the protected hostname under `routes` as a custom domain. Keep `workers_dev` and `preview_urls` false. Confirm that the D1 ID matches the current campus database.
+3. Apply each new migration once. Provision the first owner using their verified email. The generated owner SQL contains identity information and belongs outside public assets. A UTF-8 file avoids Windows PowerShell's default UTF-16 output encoding.
+
+```powershell
+New-Item -ItemType Directory -Path data -Force | Out-Null
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0002_sessions.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0003_admin_access.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0004_meeting_versions.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0005_enrollment_previews.sql
+node cloudflare/bootstrap-owner.mjs YOUR_VERIFIED_EMAIL | Set-Content -Encoding utf8 data/first-owner.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file data/first-owner.sql
+npx.cmd wrangler@4 deploy --config cloudflare/wrangler.jsonc
+npx.cmd wrangler@4 deploy --config cloudflare/wrangler.admin.jsonc
+```
+
+4. Open the private hostname on your enrolled device and authenticate through Access. The owner manages invitations on **Administrators**. An invited admin needs both an invitation and access under your Cloudflare policy. Use **Accounts** to manage campus logins and enrollment, and **Schedules** to publish class changes. Verify that a changed meeting appears for an enrolled student on the public campus site.

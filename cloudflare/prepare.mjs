@@ -25,3 +25,4 @@ await mkdir(migrations, { recursive: true });
 // Wrangler tracks applied migrations in its own table.
 await writeFile(join(migrations, "0001_campus.sql"),
     schema.replace(/^PRAGMA user_version = 1;\s*$/m, ""));
+await copyFile(join(root, "indext.html"), join(output, "public", "index.html"));
