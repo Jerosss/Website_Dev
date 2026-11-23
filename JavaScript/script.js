@@ -1,6 +1,6 @@
 function initializePage() {
     // Wait until the page is ready so navigation and form elements exist.
-    const currentPage = window.location.pathname.split("/").pop() || "indext.html";
+    const currentPage = window.location.pathname.split("/").pop() || "index.html";
 
     // Mark the current page in the navigation for assistive technologies.
     document.querySelectorAll(".TopBar nav a").forEach((link) => {
