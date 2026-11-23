@@ -1,9 +1,12 @@
+import { datedPlan, recurringFields } from "./meeting-impact.mjs";
+import { localImpact, localReceipts, saveLocalRecurring } from "./local-meeting-edits.mjs";
 import { readFileSync } from "node:fs";
 
+import { studentWeekQuery } from "./student-week.mjs";
 const template = readFileSync(new URL("./views/schedule.html", import.meta.url), "utf8");
 import { campusToday, shiftDate, weekday, mondayOf, combineWeek, schedulePage, layout, intField, requireMeetingDate, listClasses, editForm, changeValues, esc, fail } from "./timetable-view.mjs";
 function requireRole(db, account, roles) {
-    const active = db.prepare("SELECT role FROM accounts WHERE id=?").get(account.id);
+    const active = db.prepare("SELECT role FROM accounts WHERE id=? AND archived=0").get(account.id);
     if (!active || active.role !== account.role || !roles.includes(active.role)) fail(403, "You do not have access to this page.");
 }
 function weeklyRows(db, offeringIds, week) {
@@ -22,8 +25,8 @@ function weeklyRows(db, offeringIds, week) {
 function renderSchedule(db, account, query, csrf = "") {
     requireRole(db, account, ["student"]);
     const monday = mondayOf(query.get("week") ?? campusToday());
-    const ids = db.prepare("SELECT offering_id FROM student_offerings WHERE student_id=?").all(account.id).map(row => row.offering_id);
-    const rows = weeklyRows(db, ids, monday);
+    const {sql,args} = studentWeekQuery(account.id,monday);
+    const rows = db.prepare(sql).all(...args);
     return schedulePage(template, monday, rows, csrf);
 }
 function visibleOfferings(db, account) {
@@ -41,11 +44,11 @@ function findMeeting(db, account, value) {
     if (!meeting) fail(404, "This meeting is unavailable.");
     return meeting;
 }
-function classList(db, account, path) {
+function classList(db, account, path, csrf) {
     const offerings = visibleOfferings(db, account);
     const meetings = db.prepare(`SELECT * FROM meetings WHERE offering_id IN (SELECT value FROM json_each(?))
         ORDER BY weekday,start_time,id`).all(JSON.stringify(offerings.map(o => o.id)));
-    return listClasses(offerings, meetings, path);
+    return listClasses(offerings, meetings, path) + (account.role==="teacher" ? recurringFields(offerings,meetings,csrf,"/changes") : "");
 }
 function renderEditor(db, account, query, csrf, { admin = false, message = "" } = {}) {
     requireRole(db, account, [admin ? "admin" : "teacher"]);
@@ -63,13 +66,18 @@ function renderEditor(db, account, query, csrf, { admin = false, message = "" } 
     const notice = message ? `<p role="alert" class="editor-notice">${esc(message)}</p>`
         : query.get("saved") === "1" ? '<p role="status" class="editor-notice">Meeting change published.</p>' : "";
     const content = `<p class="lead">Choose a recurring meeting to update one class date.</p>${notice}
-        <div class="editor-columns"><section class="timetable"><h2>Class meetings</h2>${classList(db, account, path)}</section>${editor}</div>`;
+        <div class="editor-columns"><section class="timetable"><h2>Class meetings</h2>${classList(db, account, path, csrf)}</section>${editor}</div>`;
     return layout(template, { title: admin ? "Meeting editor" : "My classes", content, admin, csrf });
 }
 function publishChange(db, account, form) {
     db.exec("BEGIN IMMEDIATE");
     try {
         requireRole(db, account, ["teacher", "admin"]);
+        if (form.get("scope")==="recurring") {
+            const preview = saveLocalRecurring(db,form,account,"/changes");
+            db.exec("COMMIT");
+            return preview;
+        }
         const meeting = findMeeting(db, account, form.get("meeting_id"));
         const date = form.get("original_date");
         if (form.get("recurring_version") !== String(meeting.version)) {
@@ -84,7 +92,12 @@ function publishChange(db, account, form) {
             const query = new URLSearchParams({ meeting_id: meeting.id, original_date: date });
             throw Object.assign(new Error("Another editor saved this meeting. Review the current details before publishing again."), { status: 409, query });
         }
-        const value = changeValues(form, meeting, date);
+        const {value,plan} = datedPlan(form,meeting);
+        const {preview,rows} = localImpact(db,plan,form,"/changes");
+        if (preview) {
+            db.exec("COMMIT");
+            return preview;
+        }
         // Retain the version on restoration so a form opened before the first change stays stale.
         db.prepare(`INSERT INTO meeting_changes(meeting_id,original_date,status,new_date,start_time,end_time,building,room,link,note,version,updated_by)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(meeting_id,original_date) DO UPDATE SET
@@ -92,6 +105,7 @@ function publishChange(db, account, form) {
             building=excluded.building,room=excluded.room,link=excluded.link,note=excluded.note,version=excluded.version,
             updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`)
             .run(meeting.id, date, value.status, value.newDate, value.start, value.end, value.building, value.room, value.link, value.note, submitted + 1, account.id);
+        localReceipts(db,plan,account.login ?? account.id,rows);
         db.exec("COMMIT");
     } catch (error) {
         db.exec("ROLLBACK");

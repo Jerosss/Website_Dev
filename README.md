@@ -102,6 +102,9 @@ npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0004_meeting_versions.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0005_enrollment_previews.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0006_archive.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0007_semesters.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0008_switches.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0009_schedule_support.sql
 node cloudflare/provision-admin-owner.mjs YOUR_VERIFIED_EMAIL | Set-Content -Encoding utf8 data/provision-first-owner.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file data/provision-first-owner.sql
 npx.cmd wrangler@4 deploy --config cloudflare/wrangler.jsonc

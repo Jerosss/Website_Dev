@@ -18,12 +18,18 @@ export function openDatabase(path = process.env.SCL_DB_PATH || defaultDatabasePa
         if (version === 0 || version === 1) {
             db.exec(readFileSync(new URL("../cloudflare/0004_meeting_versions.sql", import.meta.url), "utf8"));
             db.exec("PRAGMA user_version = 2");
-        } else if (version !== 2 && version !== 3) throw new Error("This database requires a different SCL schema version.");
+        } else if (version < 2 || version > 6) throw new Error("This database requires a different SCL schema version.");
         if (version < 3) {
             db.exec("ALTER TABLE accounts ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))");
             db.exec("ALTER TABLE accounts ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0");
             db.exec("ALTER TABLE sections ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))");
             db.exec("PRAGMA user_version = 3");
+        }
+        const migrations = ["0007_semesters.sql","0008_switches.sql","0009_schedule_support.sql"];
+        for (const [index, file] of migrations.entries()) {
+            if (version >= 4 + index) continue;
+            db.exec(readFileSync(new URL("../cloudflare/" + file, import.meta.url), "utf8"));
+            db.exec("PRAGMA user_version = " + (4 + index));
         }
         db.exec("COMMIT");
         return db;

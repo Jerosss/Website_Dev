@@ -1,3 +1,4 @@
+import { editMeeting } from "./meeting-edits.mjs";
 ﻿import { campusToday, changeValues, editForm, esc, fail, intField, listClasses,
     requireMeetingDate, shiftDate, weekday } from "../server/timetable-view.mjs";
 import { guardAdminWrite } from "./admin-access.mjs";
@@ -14,14 +15,14 @@ function removalForm(actor,action,fields,label,impact) {
     return form(actor,action,fields+'<label class="removal-confirm"><input type="checkbox" name="confirm" value="yes" required> '+impact+'</label>',label);
 }
 function recurringForm(actor,offering,meeting) {
-    const fields = hidden("offering_id",offering.id) + (meeting ? hidden("meeting_id",meeting.id)+hidden("version",meeting.version) : "") +
+    const fields = hidden("offering_id",offering.id) + hidden("preview","1") + (meeting ? hidden("meeting_id",meeting.id)+hidden("version",meeting.version) : "") +
         '<label>Weekday<select name="weekday">'+days.map((d,i) => option(i+1,d,i+1===meeting?.weekday)).join("")+'</select></label>'+
         input("Starts","start_time","time",meeting?.start_time)+input("Ends","end_time","time",meeting?.end_time)+
         input("Building","building","text",meeting?.building)+input("Room","room","text",meeting?.room);
     const label = meeting ? days[meeting.weekday-1]+" "+meeting.start_time : "Add recurring meeting";
     const remove = meeting ? removalForm(actor,"remove-meeting",hidden("meeting_id",meeting.id)+hidden("version",meeting.version),
         "Remove recurring meeting","Remove this weekly meeting and all its dated changes.") : "";
-    return "<details><summary>"+label+"</summary>"+form(actor,"meeting",fields,meeting ? "Save recurring meeting" : label)+remove+"</details>";
+    return "<details><summary>"+label+"</summary>"+form(actor,"meeting",fields,"Preview recurring meeting")+remove+"</details>";
 }
 
 export async function schedulesPage(db,actor,query = new URLSearchParams()) {
@@ -96,49 +97,12 @@ async function write(db,actor,statement,conflict) {
     if (!result.meta.changes) fail(409,conflict);
 }
 
-async function saveRecurring(db,actor,fields) {
-    const offering = numeric(fields,"offering_id");
-    const day = numeric(fields,"weekday");
-    const start = fields.get("start_time"), end = fields.get("end_time");
-    const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-    if (day>7 || !time.test(start) || !time.test(end) || start>=end) fail(400,"Choose a weekday and an end time after the start time.");
-    const values = [day,start,end,requiredText(fields,"building"),requiredText(fields,"room")];
-    if (!fields.has("meeting_id")) {
-        await write(db,actor,db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,offering_id) VALUES(?,?,?,?,?,?)").bind(...values,offering),"Offering unavailable.");
-        return;
-    }
-    await write(db,actor,db.prepare(`UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,version=version+1
-        WHERE offering_id=? AND id=? AND version=? AND (weekday=? OR NOT EXISTS(
-            SELECT 1 FROM meeting_changes WHERE meeting_id=meetings.id AND status<>'normal'))`).bind(
-        ...values,offering,numeric(fields,"meeting_id"),numeric(fields,"version"),day),
-        "Reopen this meeting. Restore active dated changes before switching its weekday.");
-}
-async function saveDated(db,actor,fields) {
-    const id = numeric(fields,"meeting_id");
-    const meeting = await db.prepare("SELECT * FROM meetings WHERE id=?").bind(id).first();
-    if (!meeting) fail(404,"Meeting unavailable.");
-    const recurringVersion = numeric(fields,"recurring_version");
-    if (meeting.version!==recurringVersion) fail(409,"The recurring meeting changed. Reopen the editor.");
-    const date = fields.get("original_date");
-    requireMeetingDate(meeting,date);
-    const version = numeric(fields,"version",0);
-    const v = changeValues(fields,meeting,date);
-    await write(db,actor,db.prepare(`INSERT INTO meeting_changes
-        (meeting_id,original_date,status,new_date,start_time,end_time,building,room,link,note,version,updated_by)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,? FROM meetings WHERE id=? AND version=?
-        AND (?=0 OR EXISTS(SELECT 1 FROM meeting_changes WHERE meeting_id=? AND original_date=? AND version=?))
-        ON CONFLICT(meeting_id,original_date) DO UPDATE SET
-            status=excluded.status,new_date=excluded.new_date,start_time=excluded.start_time,end_time=excluded.end_time,
-            building=excluded.building,room=excluded.room,link=excluded.link,note=excluded.note,
-            version=excluded.version,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP
-        WHERE meeting_changes.version=?`).bind(id,date,v.status,v.newDate,v.start,v.end,v.building,v.room,v.link,v.note,
-        version+1,actor.accountId,id,recurringVersion,version,id,date,version,version),"This meeting changed. Reopen the editor.");
-}
 export async function schedulesAction(db,actor,fields) {
     switch (fields.get("action")) {
-        case "meeting": await saveRecurring(db,actor,fields); break;
+        case "meeting": return await editMeeting(db,actor,fields,path,{recurring:true,admin:true}) || null;
         case "change":
-            await saveDated(db,actor,fields);
+            const preview = await editMeeting(db,actor,fields,path,{admin:true});
+            if (preview) return preview;
             return {redirect:path+"?"+new URLSearchParams({meeting_id:fields.get("meeting_id"),original_date:fields.get("original_date")})+"#meeting-editor"};
         case "remove-meeting":
         case "remove-section":

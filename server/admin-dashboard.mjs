@@ -1,3 +1,4 @@
+import { saveLocalRecurring } from "./local-meeting-edits.mjs";
 import { createHmac, randomBytes } from 'node:crypto';
 import { hashPassword } from './database.mjs';
 
@@ -59,7 +60,7 @@ function page(view, csrf, title, content) {
 <title>${escape(title)} | Schedule Class Location - AE</title><link rel="icon" href="/Images/Logo-Icon.ico"><link rel="stylesheet" href="/CSS-File/site.css"><link rel="stylesheet" href="/CSS-File/admin.css"></head>
 <body class="admin"><a href="#main" class="skip-link">Skip to content</a><header><div class="wrap header-row">
 <a class="brand" href="/admin"><img src="/Images/Logo.png" width="48" height="48" alt="">Schedule Class Location - AE</a>
-<nav aria-label="Admin services"><a href="/editor">Dated meeting editor</a><form action="/logout" method="post">${hidden('csrf',csrf)}<button>Log out</button></form></nav></div></header>
+<nav aria-label="Admin services"><a href="/admin/semester-settings">Semester timetables</a><a href="/editor">Dated meeting editor</a><form action="/logout" method="post">${hidden('csrf',csrf)}<button>Log out</button></form></nav></div></header>
 <main id="main" class="wrap"><p class="context">Administration</p><h1>${escape(title)}</h1>
 <nav class="tabs" aria-label="Administration">${Object.entries(views).map(([key,label]) => `<a href="${escape(url(key))}"${view === key ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 ${content}</main></body></html>`;
@@ -118,10 +119,10 @@ function accountsPage(db, view, key, csrf) {
 function meetingsEditor(db, offering, csrf) {
     const rows = db.prepare('SELECT * FROM meetings WHERE offering_id=? ORDER BY weekday,start_time,id').all(offering);
     function editor(meeting) {
-        return form('meeting',csrf,hidden('offering',offering) + (meeting ? hidden('id',meeting.id) + hidden('recurring_version',meeting.version) : '') +
+        return form('meeting',csrf,hidden('offering',offering) + hidden('preview','1') + (meeting ? hidden('id',meeting.id) + hidden('recurring_version',meeting.version) : '') +
             select('Weekday','weekday',weekdays.slice(1).map((d,i) => [i+1,d]),meeting?.weekday ?? 1) +
             input('Start time','start_time',meeting?.start_time,'time') + input('End time','end_time',meeting?.end_time,'time') +
-            input('Building','building',meeting?.building) + input('Room','room',meeting?.room), meeting ? 'Save recurring meeting' : 'Add meeting');
+            input('Building','building',meeting?.building) + input('Room','room',meeting?.room), 'Preview recurring meeting');
     }
     return `<section class="panel"><h2>Recurring meetings</h2>${rows.map(r => `<details><summary>${weekdays[r.weekday]} ${escape(r.start_time)}–${escape(r.end_time)} · ${escape(r.building)}, ${escape(r.room)}</summary>${editor(r)}</details>`).join('')}
 <details${rows.length ? '' : ' open'}><summary>Add recurring meeting</summary>${editor(null)}</details></section>`;
@@ -227,31 +228,6 @@ function saveName(db, fields, table) {
     return {location:url(table,key)};
 }
 
-function saveMeeting(db, fields) {
-    const offering = record(db,'offerings',fields.get('offering'));
-    const weekday = id(fields.get('weekday'));
-    const start = fields.get('start_time');
-    const end = fields.get('end_time');
-    const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-    if (weekday > 7 || !clock.test(start) || !clock.test(end) || start >= end) fail(400,'Choose a weekday and an end time after the start time.');
-    const values = [weekday,start,end,field(fields.get('building'),'building'),field(fields.get('room'),'room')];
-    if (fields.get('id')) {
-        const meeting = record(db,'meetings',fields.get('id'));
-        if (meeting.offering_id !== offering.id) fail(404,'This offering does not have that meeting.');
-        if (fields.get('recurring_version') !== String(meeting.version)) {
-            fail(409,'This recurring meeting changed. Reopen the offering before saving.');
-        }
-        if (weekday !== meeting.weekday) {
-            const change = db.prepare("SELECT original_date FROM meeting_changes WHERE meeting_id=? AND status<>'normal' ORDER BY original_date LIMIT 1").get(meeting.id);
-            if (change) fail(409,`Restore the dated change for ${change.original_date} in the meeting editor before changing the recurring weekday.`);
-        }
-        db.prepare('UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,version=version+1 WHERE id=?').run(...values,meeting.id);
-    } else {
-        db.prepare('INSERT INTO meetings(weekday,start_time,end_time,building,room,offering_id) VALUES (?,?,?,?,?,?)').run(...values,offering.id);
-    }
-    return {location:url('offerings',offering.id)};
-}
-
 function proposedEnrollment(db, fields) {
     const student = record(db,'accounts',fields.get('student'),'student');
     const section = fields.get('section') ? record(db,'sections',fields.get('section')) : null;
@@ -309,7 +285,7 @@ function enrollmentAction(db, fields, csrf, save) {
     return {location:url('students',plan.student.id)};
 }
 
-function manageAdmin(db, fields, csrf) {
+function manageAdmin(db, fields, csrf, actor) {
     const names = new Set();
     for (const key of fields.keys()) {
         if (names.has(key)) fail(400,'The form contains a repeated field.');
@@ -339,7 +315,11 @@ function manageAdmin(db, fields, csrf) {
             case 'account': result = saveAccount(db,fields); break;
             case 'section': result = saveName(db,fields,'sections'); break;
             case 'offering': result = saveName(db,fields,'offerings'); break;
-            case 'meeting': result = saveMeeting(db,fields); break;
+            case 'meeting': {
+                const preview = saveLocalRecurring(db,fields,actor,'/manage',true);
+                result = preview ? {html:preview} : {location:url('offerings',id(fields.get('offering')))};
+                break;
+            }
             case 'assignment': result = saveLink(db,fields,true); break;
             case 'section-offerings': result = saveLink(db,fields,false); break;
             case 'preview-enrollment':

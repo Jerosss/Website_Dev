@@ -7,7 +7,7 @@ const headers = {
     "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 const staticPaths = new Set(["/CSS-File/site.css", "/CSS-File/admin.css", "/CSS-File/schedule.css", "/Images/Logo.png", "/Images/Logo-Icon.ico"]);
-const labels = {"/accounts":"Accounts", "/schedules":"Schedules", "/staff":"Administrators"};
+const labels = {"/accounts":"Accounts", "/admin/semester-settings":"Semester timetables", "/schedules":"Schedules", "/staff":"Administrators"};
 
 function page(path, content, actor) {
     const links = Object.entries(labels).filter(([route]) => route !== "/staff" || actor.role === "owner")

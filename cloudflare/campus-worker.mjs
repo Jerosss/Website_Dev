@@ -1,3 +1,6 @@
+import { editMeeting } from "./meeting-edits.mjs";
+import { recurringFields } from "../server/meeting-impact.mjs";
+import { studentWeek } from "../server/student-week.mjs";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import loginTemplate from "../login.html";
@@ -5,6 +8,7 @@ import scheduleTemplate from "../server/views/schedule.html";
 import { campusToday, mondayOf, shiftDate, weekday, combineWeek, schedulePage, layout,
     requireMeetingDate, listClasses, editForm, changeValues, intField, fail } from "../server/timetable-view.mjs";
 
+import { isPortalPath, portalPage } from "../server/scheduling-portal.mjs";
 const cookie = "__Host-scl_session";
 const flags = "Path=/; Secure; HttpOnly; SameSite=Lax";
 const digest = value => createHash("sha256").update(value).digest("hex");
@@ -22,14 +26,8 @@ function loginPage(message = "", status = 200) {
 }
 async function studentSchedule(db, account, query) {
     const monday = mondayOf(query.get("week") ?? campusToday());
-    const sunday = shiftDate(monday, 6);
-    const enrollment = "JOIN student_offerings e ON e.offering_id=m.offering_id WHERE e.student_id=?";
-    const [meetings, changes] = await db.batch([
-        db.prepare("SELECT m.*,m.id AS meeting_id,o.name FROM meetings m JOIN offerings o ON o.id=m.offering_id "+enrollment).bind(account.id),
-        db.prepare("SELECT c.* FROM meeting_changes c JOIN meetings m ON m.id=c.meeting_id "+enrollment+
-            " AND (original_date BETWEEN ? AND ? OR new_date BETWEEN ? AND ?)").bind(account.id,monday,sunday,monday,sunday)
-    ]);
-    return html(schedulePage(scheduleTemplate,monday,combineWeek(meetings.results,changes.results,monday,sunday),account.csrf));
+    const rows = await studentWeek(db,account.id,monday);
+    return html(schedulePage(scheduleTemplate,monday,rows,account.csrf));
 }
 const assigned = " FROM meetings m JOIN offerings o ON o.id=m.offering_id JOIN teaching_assignments t ON t.offering_id=o.id WHERE t.teacher_id=?";
 async function teacherPage(db, account, query) {
@@ -51,29 +49,13 @@ async function teacherPage(db, account, query) {
     const notice = query.get("saved") === "1" ? '<p role="status">Meeting change published.</p>' : "";
     return html(layout(scheduleTemplate,{title:"My classes",csrf:account.csrf,
         content:notice+'<div class="editor-columns"><section class="timetable"><h2>Class meetings</h2>'+
-        listClasses(classes.results,meetings.results,"/login.html")+"</section>"+editor+"</div>"}));
+        listClasses(classes.results,meetings.results,"/login.html")+"</section>"+recurringFields(classes.results,meetings.results,account.csrf,"/changes")+editor+"</div>"}));
 }
 async function updateMeeting(db, account, form) {
-    const meeting = await db.prepare("SELECT m.*"+assigned+" AND m.id=?").bind(account.id,form.get("meeting_id")).first();
-    if (!meeting) fail(404,"Meeting unavailable.");
-    const recurringVersion = intField(form.get("recurring_version"),1,"Reopen the recurring meeting before saving.");
-    if (recurringVersion!==meeting.version) fail(409,"The recurring meeting changed. Reopen it before saving.");
-    const date = form.get("original_date");
-    requireMeetingDate(meeting,date);
-    const version = intField(form.get("version"),0,"Reopen the meeting to refresh its version.");
-    const v = changeValues(form,meeting,date);
-    const result = await db.prepare(`INSERT INTO meeting_changes
-        (meeting_id,original_date,status,new_date,start_time,end_time,building,room,link,note,version,updated_by)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM teaching_assignments t JOIN meetings m
-          ON m.offering_id=t.offering_id WHERE m.id=? AND t.teacher_id=? AND m.version=?)
-          AND (?=0 OR EXISTS(SELECT 1 FROM meeting_changes WHERE meeting_id=? AND original_date=? AND version=?))
-        ON CONFLICT(meeting_id,original_date) DO UPDATE SET status=excluded.status,new_date=excluded.new_date,
-          start_time=excluded.start_time,end_time=excluded.end_time,building=excluded.building,room=excluded.room,
-          link=excluded.link,note=excluded.note,version=excluded.version,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP
-          WHERE meeting_changes.version=?`).bind(meeting.id,date,v.status,v.newDate,v.start,v.end,v.building,v.room,v.link,v.note,
-            version+1,account.id,meeting.id,account.id,recurringVersion,version,meeting.id,date,version,version).run();
-    if (!result.meta.changes) fail(409,"This meeting changed. Reopen it before saving.");
-    return go("/login.html?"+new URLSearchParams({meeting_id:meeting.id,original_date:date,saved:"1"}));
+    const recurring = form.get("scope")==="recurring";
+    const preview = await editMeeting(db,account,form,"/changes",{recurring});
+    if (preview) return html(layout(scheduleTemplate,{title:"Review meeting change",csrf:account.csrf,content:preview}));
+    return go(recurring ? "/login.html?saved=1" : "/login.html?"+new URLSearchParams({meeting_id:form.get("meeting_id"),original_date:form.get("original_date"),saved:"1"}));
 }
 async function route(req, env) {
     const url = new URL(req.url);
@@ -81,7 +63,7 @@ async function route(req, env) {
     const path = url.pathname.replace(/\/$/,"");
     const schedule = ["/schedule","/schedule.html"].includes(path);
     const login = ["/login","/login.html"].includes(path);
-    if (!schedule && !login && !["/logout","/changes"].includes(path)) return env.ASSETS.fetch(req);
+    if (!schedule && !login && !isPortalPath(path,false) && !["/logout","/changes"].includes(path)) return env.ASSETS.fetch(req);
     const db = env.DB;
     const raw = req.headers.get("Cookie")?.match(/(?:^|;\s*)__Host-scl_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     if (req.method === "POST" && req.headers.get("Origin") !== url.origin) fail(403,"Use the form on this website.");
@@ -102,15 +84,18 @@ async function route(req, env) {
         if (!session.meta.changes) return loginPage("Invalid account ID or password.",401);
         return go(a.role === "teacher"?"/login.html":"/schedule.html",cookie+"="+token+"; Max-Age=3600; "+flags);
     }
-    const account = raw && await db.prepare("SELECT a.id,a.role,a.password_hash,s.credential,s.csrf FROM campus_sessions s JOIN accounts a ON a.id=s.account_id WHERE a.archived=0 AND s.token_hash=? AND s.expires>? AND a.role IN ('student','teacher')").bind(digest(raw),Date.now()).first();
+    const account = raw && await db.prepare("SELECT a.id,a.login,a.section_id,a.role,a.password_hash,s.credential,s.csrf FROM campus_sessions s JOIN accounts a ON a.id=s.account_id WHERE a.archived=0 AND s.token_hash=? AND s.expires>? AND a.role IN ('student','teacher')").bind(digest(raw),Date.now()).first();
     if (!account || account.credential !== digest(account.password_hash)) return login && req.method==="GET" ? loginPage() : go("/login.html");
+    const portal = form => portalPage(scheduleTemplate,{db,user:account,csrf:account.csrf,url,form});
     if (req.method==="GET") {
+        if (isPortalPath(path,false)) return html(await portal(null));
         if (account.role==="teacher") return login ? teacherPage(db,account,url.searchParams) : go("/login.html");
         return schedule ? studentSchedule(db,account,url.searchParams) : go("/schedule.html");
     }
     if (req.method!=="POST") fail(405,"Method unavailable.");
     const form = await req.formData();
     if (form.get("csrf")!==account.csrf) fail(403,"Reopen the form.");
+    if (isPortalPath(path,false)) return html(await portal(new URLSearchParams(form)));
     if (path==="/logout") {
         await db.prepare("DELETE FROM campus_sessions WHERE token_hash=?").bind(digest(raw)).run();
         return go("/login.html",cookie+"=; Max-Age=0; "+flags);

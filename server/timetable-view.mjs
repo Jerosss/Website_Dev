@@ -47,11 +47,12 @@ function safeLink(value) {
         return "";
     }
 }
-function layout(template, { title, content, csrf = "", admin = false, schedule = false }) {
+function layout(template, { title, content, csrf = "", admin = false, schedule = false, student = schedule }) {
     const home = admin ? "/" : "/home.html";
     const navigation = admin
-        ? '<a href="/">Administration</a><a href="/editor" aria-current="page">Meeting editor</a>'
-        : `<a href="${schedule ? "/schedule.html" : "/login.html"}" aria-current="page">${schedule ? "Schedule" : "My classes"}</a>
+        ? '<a href="/">Administration</a><a href="/admin/semester-settings">Semester timetables</a><a href="/editor" aria-current="page">Meeting editor</a>'
+        : `<a href="${student ? "/schedule.html" : "/login.html"}" aria-current="page">${student ? "Schedule" : "My classes"}</a>
+           ${student ? "" : '<a href="/portal/enrollment">Rosters</a><a href="/makeups">Makeup sessions</a>'}<a href="/portal/support">Updates and reports</a>
            <a href="/home.html">Home</a><a href="/about.html">About</a><a href="/contact.html">Contact</a>`;
     const fields = { title: esc(title), content, csrf: esc(csrf), home, navigation,
         script: schedule ? '<script src="/js/schedule.js" defer></script>' : "" };
@@ -91,17 +92,17 @@ function combineWeek(meetings, changes, monday, sunday) {
 }
 function meetingRow(row) {
     const day = days[weekday(row.date) - 1];
-    const labels = { regular: "", cancelled: "Cancelled", online: "Online", "moved-to": "Rescheduled", "moved-from": "Rescheduled" };
+    const labels = { makeup: "Makeup session", regular: "", cancelled: "Cancelled", online: "Online", "moved-to": "Rescheduled", "moved-from": "Rescheduled" };
     let detail = "";
     if (row.kind === "moved-to") detail = `Originally ${esc(row.original_date)}, ${times(row.original_start, row.original_end)}`;
     if (row.kind === "moved-from") detail = `Moved to ${esc(row.new_date)}`;
     const label = labels[row.kind];
     const location = row.kind === "online"
-        ? (row.link ? `<a class="text-link" href="${esc(row.link)}" rel="noreferrer">Join online</a>` : "Online meeting")
+        ? (safeLink(row.link) ? `<a class="text-link" href="${esc(row.link)}" rel="noreferrer">Join online</a>` : "Online meeting")
         : `${esc(row.building)}<strong>${esc(row.room)}</strong>`;
     return `<li class="meeting" data-day="${day}">
         <span class="weekday">${day}<time datetime="${esc(row.date)}">${esc(row.date)}</time></span>
-        <div><h3>${esc(row.name)}</h3>${label ? `<span class="change-label">${label}</span>` : ""}</div>
+        <div><h3>${esc(row.name)}</h3>${row.teachers ? `<small>${esc(row.teachers)}</small>` : ""}${label ? `<span class="change-label">${label}</span>` : ""}</div>
         <span class="class-time">${times(row.start_time, row.end_time)}</span>
         <span class="location">${location}</span>
         ${detail || row.note ? `<div class="meeting-detail">${detail}${detail && row.note ? "<br>" : ""}${esc(row.note)}</div>` : ""}
@@ -171,7 +172,7 @@ function editForm(meeting, date, current, csrf, path, postPath = "/changes", hid
             ${field("room", "Room", "text", live.room ?? meeting.room, 'maxlength="200"')}</fieldset>
           <label>Instructions for students (optional)<textarea name="note" rows="3" maxlength="2000">${esc(live.note)}</textarea></label>
           <p class="field-help">Students can read these instructions. Keep personal leave details private.</p>
-          <button class="button" type="submit">Publish change</button>
+          <button class="button" type="submit" name="preview" value="1">Preview change</button>
         </form></section>`;
 }
 function boundedText(form, key, max) {

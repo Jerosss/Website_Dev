@@ -5,6 +5,9 @@ import { openDatabase, setAccount, verifyAccount, defaultDatabasePath } from "./
 import { publishChange, renderEditor, renderSchedule } from "./timetable.mjs";
 import { manageAdmin, renderAdmin } from "./admin-dashboard.mjs";
 
+import { localDb } from "./local-db.mjs";
+import { isPortalPath, portalPage } from "./scheduling-portal.mjs";
+const portalTemplate = await readFile(new URL("./views/schedule.html",import.meta.url),"utf8");
 const siteRoot = new URL("../", import.meta.url);
 const assets = new Set([
     "/Images/Logo.png", "/Images/Logo-Icon.ico", "/CSS-File/site.css",
@@ -101,6 +104,10 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
                 return res.writeHead(200, { "Content-Type": types[path.split(".").pop()] }).end(body);
             }
             const active = activeSession();
+            if (isPortalPath(path,admin)) {
+                if (!active) return redirect(res,"/login.html");
+                return html(res,await portalPage(portalTemplate,{db:localDb(db),url,user:active.account,csrf:active.csrf,form:null}));
+            }
             if (path === "/login.html") {
                 if (!active) return html(res, await loginPage(admin));
                 if (active.account.role === "teacher") {
@@ -124,7 +131,7 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
             return text(res, 404, "Page not found.");
         }
 
-        if (req.method !== "POST" || !["/login", "/logout", "/changes", ...(admin ? ["/manage"] : [])].includes(path)) {
+        if (req.method !== "POST" || !isPortalPath(path,admin) && !["/login", "/logout", "/changes", ...(admin ? ["/manage"] : [])].includes(path)) {
             return text(res, 404, "Page not found.");
         }
         const origin = req.headers.origin;
@@ -165,18 +172,24 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
 
         const active = activeSession();
         if (!active) return redirect(res, "/login.html");
+        if (isPortalPath(path,admin)) {
+            if (form.get("csrf") !== active.csrf) return text(res,403,"Reopen the form.");
+            return html(res,await portalPage(portalTemplate,{db:localDb(db),url,user:active.account,csrf:active.csrf,form}));
+        }
         if (active.account.role === "student" || form.get("csrf") !== active.csrf) {
             return text(res, 403, "You do not have permission to save this change.");
         }
         if (path === "/manage") {
-            const result = await manageAdmin(db, form, active.csrf);
+            const result = await manageAdmin(db, form, active.csrf, active.account);
             return result.html ? html(res, result.html) : redirect(res, result.location);
         }
         const query = new URLSearchParams({ meeting_id: form.get("meeting_id") || "", original_date: form.get("original_date") || "" });
         try {
-            await publishChange(db, active.account, form);
+            const preview = await publishChange(db, active.account, form);
+            if (preview) return html(res, preview);
+            if (form.get("scope")==="recurring") return redirect(res, "/login.html?saved=1");
         } catch (error) {
-            if (error.status !== 409) throw error;
+            if (error.status !== 409 || form.get("scope")==="recurring") throw error;
             return html(res, await renderEditor(db, active.account, error.query || query, active.csrf,
                 { admin, message: error.message }), 409);
         }
