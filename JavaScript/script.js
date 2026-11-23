@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+function initializePage() {
     // Wait until the page is ready so navigation and form elements exist.
     const currentPage = window.location.pathname.split("/").pop() || "indext.html";
 
@@ -19,9 +19,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Let visitors choose which email service should open with their message.
         const providerLabel = document.createElement("label");
-        providerLabel.textContent = "Email Provider";
+        providerLabel.htmlFor = "email-provider";
+        providerLabel.append("Email Provider");
 
         const providerSelect = document.createElement("select");
+        providerSelect.id = "email-provider";
         providerSelect.name = "emailProvider";
         providerSelect.innerHTML = `
             <option value="gmail">Gmail</option>
@@ -96,4 +98,10 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
-});
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializePage);
+} else {
+    initializePage();
+}
