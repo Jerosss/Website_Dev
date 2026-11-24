@@ -159,6 +159,18 @@ test("admins create sections, offerings and recurring meetings, and revocation b
     assert.ok(sqlite.prepare("SELECT 1 FROM section_offerings WHERE section_id=? AND offering_id=?").get(section,offering));
 });
 
+test("admins rename an offering from the schedules page", async t => {
+    const {db,sqlite,visit} = scheduleFixture(t);
+    const page = await (await visit("/schedules")).text();
+    // Get the rename form for Biology offering (id=1) - it's the second "offering" form
+    const fields = scheduleForm(page,"offering",{id:"1"});
+    fields.set("name","Life Sciences");
+    assert.equal((await visit("/schedules",fields)).status,303);
+    assert.equal(sqlite.prepare("SELECT name FROM offerings WHERE id=1").get().name,"Life Sciences");
+    assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM offerings").get().n,5);
+    assert.ok((await (await visit("/schedules")).text()).includes("Life Sciences"));
+});
+
 test("teacher dated forms detect recurring edits made by an administrator", async t => {
     const {db,sqlite} = createTestD1();
     t.after(() => sqlite.close());

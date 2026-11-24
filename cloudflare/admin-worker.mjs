@@ -2,6 +2,7 @@
 import { authorizeAdmin, staffPage, staffAction } from "./admin-access.mjs";
 import { accountsPage, accountsAction } from "./admin-accounts.mjs";
 import { schedulesPage, schedulesAction } from "./admin-schedules.mjs";
+import { conflictsPage, conflictsAction } from "./admin-conflicts.mjs";
 
 import { semesterSettings } from "../server/scheduling-portal.mjs";
 const path = "/admin/semester-settings";
@@ -9,6 +10,7 @@ const semester = (db,user,query,form=null) => semesterSettings({db,user,csrf:use
 export default createAdminWorker(authorizeAdmin,{
     "/accounts":[accountsPage,accountsAction],
     "/schedules":[schedulesPage,schedulesAction],
+    "/conflicts":[conflictsPage,conflictsAction],
     [path]:[(db,user,query)=>semester(db,user,query),(db,user,form)=>semester(db,user,"",form)],
     "/staff":[staffPage,staffAction],
 });

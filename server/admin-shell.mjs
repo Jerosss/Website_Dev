@@ -82,6 +82,7 @@ export const workerNav = [
     { route: '/accounts', label: 'Accounts' },
     { route: '/admin/semester-settings', label: 'Semester timetables' },
     { route: '/schedules', label: 'Schedules' },
+    { route: '/conflicts', label: 'Time conflicts' },
     { route: '/staff', label: 'Administrators', ownerOnly: true },
 ];
 

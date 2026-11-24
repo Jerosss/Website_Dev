@@ -69,7 +69,8 @@ export async function schedulesPage(db,actor,query = new URLSearchParams()) {
     }).join("");
     const offerings = catalog.results.map(o => "<details><summary>"+esc(o.name)+"</summary>"+
         removalForm(actor,"remove-offering",hidden("offering_id",o.id),"Remove subject",
-            "Remove this subject, its meetings, dated changes, and teacher and student assignments.")+"</details>").join("");
+            "Remove this subject, its meetings, dated changes, and teacher and student assignments.")+
+        form(actor,"offering",hidden("id",o.id)+input("Offering name","name","text",o.name),"Rename")+"</details>").join("");
     return '<section class="panel"><h2>Dated changes</h2><p>Select a meeting time to change one class date.</p>'+listClasses(catalog.results,slots.results,path)+
         (changesList ? "<h3>Published changes</h3><ul>"+changesList+"</ul>" : "")+'</section>'+
         '<section class="panel"><h2>Recurring meetings</h2>'+recurring+'</section>'+
@@ -123,7 +124,14 @@ export async function schedulesAction(db,actor,fields) {
         case "section":
         case "offering": {
             const table = fields.get("action")==="section" ? "sections" : "offerings";
-            await write(db,actor,db.prepare(`INSERT INTO ${table}(name) VALUES(?)`).bind(requiredText(fields,"name")),"Unable to create record.");
+            const id = fields.get("id");
+            const name = requiredText(fields,"name");
+            if (id) {
+                const where = table === "sections" ? "id=? AND archived=0" : "id=?";
+                await write(db,actor,db.prepare(`UPDATE ${table} SET name=? WHERE ${where}`).bind(name,numeric(fields,"id")),"Unable to rename record.");
+            } else {
+                await write(db,actor,db.prepare(`INSERT INTO ${table}(name) VALUES(?)`).bind(name),"Unable to create record.");
+            }
             break;
         }
         case "section-offering": {
