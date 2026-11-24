@@ -10,6 +10,12 @@ const DEFAULT_CSS = [
 ];
 
 /**
+ * Theme bootstrap, inlined before stylesheets to prevent a flash of the wrong theme.
+ * Same snippet as every campus page; exported so the Worker can hash it for its CSP.
+ */
+export const THEME_BOOTSTRAP = "(function(){try{var s=localStorage.getItem('theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.setAttribute('data-theme',s||(d?'dark':'light'));}catch(_){}})()";
+
+/**
  * Build the admin page HTML.
  * @param {Object} opts
  * @param {string} opts.title - Page title (appears in <title> and <h1>)
@@ -50,7 +56,7 @@ export function createAdminPage({
         ? `<form action="${escape(logoutHref)}" method="post"><input type="hidden" name="csrf" value="${escape(csrf)}"><button>Log out</button></form>`
         : `<a href="${escape(logoutHref)}">Sign out</a>`;
 
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} | SCL Administration</title><link rel="icon" href="/Images/Logo-Icon.ico">${cssLinks}</head><body class="admin"><a class="skip-link" href="${escape(skipLinkTarget)}">Skip to content</a><header><div class="wrap header-row"><a class="brand" href="${escape(brandHref)}"><img src="/Images/Logo.png" width="48" height="48" alt="">Schedule Class Location - AE</a>${logoutHtml}</div></header><main id="main" class="wrap"><p class="context">Administration · ${escape(actor.email)}</p><h1>${escape(title)}</h1><nav class="tabs">${navHtml}</nav>${content}</main></body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} | SCL Administration</title><link rel="icon" href="/Images/Logo-Icon.ico"><script>${THEME_BOOTSTRAP}</script>${cssLinks}<script src="/js/theme.js" defer></script></head><body class="admin"><a class="skip-link" href="${escape(skipLinkTarget)}">Skip to content</a><header><div class="wrap header-row"><a class="brand" href="${escape(brandHref)}"><img src="/Images/Logo.png" width="48" height="48" alt="">Schedule Class Location - AE</a>${logoutHtml}</div></header><main id="main" class="wrap"><p class="context">Administration · ${escape(actor.email)}</p><h1>${escape(title)}</h1><nav class="tabs">${navHtml}</nav>${content}</main></body></html>`;
 }
 
 /** Node-specific defaults */

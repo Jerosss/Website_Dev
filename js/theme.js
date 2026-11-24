@@ -2,19 +2,27 @@
 const toggleBtn = document.createElement('button');
 toggleBtn.className = 'theme-toggle';
 toggleBtn.setAttribute('aria-label', 'Toggle light/dark mode');
-function updateToggleBtn() {
-    const current = document.documentElement.getAttribute('data-theme') ||
-                  (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    toggleBtn.textContent = current === 'dark' ? '☀️ Light' : '🌙 Dark';
+
+function getCurrentTheme() {
+    return document.documentElement.getAttribute('data-theme') ||
+           (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }
+
+function updateToggleBtn() {
+    const current = getCurrentTheme();
+    toggleBtn.innerHTML = current === 'dark'
+        ? '<span aria-hidden="true">☀️</span><span>Light</span>'
+        : '<span aria-hidden="true">🌙</span><span>Dark</span>';
+}
+
 toggleBtn.onclick = () => {
-    const current = document.documentElement.getAttribute('data-theme') ||
-                  (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const current = getCurrentTheme();
     const next = current === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem('theme', next); } catch (_) {}
     updateToggleBtn();
 };
+
 document.addEventListener('DOMContentLoaded', () => {
     updateToggleBtn();
     const headerRow = document.querySelector('.header-row');

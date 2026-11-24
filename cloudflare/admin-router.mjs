@@ -1,13 +1,15 @@
+import { createHash } from "node:crypto";
 import { esc } from "../server/timetable-view.mjs";
-import { createAdminPage, workerDefaults, workerNav } from "../server/admin-shell.mjs";
+import { createAdminPage, workerDefaults, workerNav, THEME_BOOTSTRAP } from "../server/admin-shell.mjs";
 
+const themeScriptHash = "sha256-" + createHash("sha256").update(THEME_BOOTSTRAP).digest("base64");
 const headers = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": `default-src 'none'; script-src 'self' '${themeScriptHash}'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 };
-const staticPaths = new Set(["/CSS-File/site.css", "/CSS-File/admin.css", "/CSS-File/schedule.css", "/Images/Logo.png", "/Images/Logo-Icon.ico"]);
+const staticPaths = new Set(["/CSS-File/site.css", "/CSS-File/admin.css", "/CSS-File/schedule.css", "/Images/Logo.png", "/Images/Logo-Icon.ico", "/js/theme.js"]);
 
 function page(path, content, actor) {
     return createAdminPage({
