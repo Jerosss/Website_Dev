@@ -59,7 +59,7 @@ async function updateMeeting(db, account, form) {
 }
 async function route(req, env) {
     const url = new URL(req.url);
-    if (req.method === "GET" && ["/indext","/indext.html"].includes(url.pathname)) return go("/home.html"+url.search);
+    if (req.method === "GET" && ["/index","/index.html"].includes(url.pathname)) return go("/home.html"+url.search);
     const path = url.pathname.replace(/\/$/,"");
     const schedule = ["/schedule","/schedule.html"].includes(path);
     const login = ["/login","/login.html"].includes(path);

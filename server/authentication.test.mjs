@@ -20,11 +20,14 @@ test("Schedule requires a current student session", async (t) => {
         assert.equal(response.headers.get("location"), "/login.html");
     }
 
-    for (const path of ["/", "/index.html", "/schedule", "/schedule.html"]) {
+    for (const path of ["/", "/schedule", "/schedule.html"]) {
         const response = await request(path);
         checkLoginPrompt(response);
         assert.equal(await response.text(), "");
     }
+    const legacyIndex = await request("/index.html");
+    assert.equal(legacyIndex.status, 303);
+    assert.equal(legacyIndex.headers.get("location"), "/home.html");
     assert.equal((await request("/server/views/schedule.html")).status, 404);
     assert.equal((await request("/home.html")).status, 200);
     assert.match(await (await request("/login.html")).text(), /method="post" action="\/login"/);

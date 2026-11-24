@@ -7,11 +7,11 @@ const output = join(root, "cloudflare", "build");
 const publicDirectory = join(output, "public");
 // Login and schedule HTML are server-rendered and must go through the Worker.
 const publicFiles = [
-    "about.html", "contact.html", "home.html",
+    "about.html", "contact.html", "home.html", "login.html",
     "Images/Logo.png", "Images/Logo-Icon.ico",
     "CSS-File/about.css", "CSS-File/contact.css", "CSS-File/home.css",
     "CSS-File/site.css", "CSS-File/login.css", "CSS-File/schedule.css",
-    "js/contact.js", "js/schedule.js",
+    "js/contact.js", "js/schedule.js", "js/theme.js",
 ];
 
 // Wrangler uploads this whole directory, including leftovers from earlier builds.

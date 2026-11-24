@@ -10,7 +10,7 @@
     border: 1px solid var(--line);
     border-radius: .5rem;
     overflow: hidden;
-    background: white;
+    background: var(--card);
 }
 .campus-preview figcaption {
     display: flex;
@@ -121,7 +121,7 @@
 .place-name {
     margin-top: .5rem;
     padding: .1rem .5rem;
-    background: white;
+    background: var(--card);
     border-radius: .25rem;
     color: var(--green);
     font-size: .85rem;
@@ -134,7 +134,7 @@
     transform: translateX(-50%);
     width: max-content;
     padding: .55rem .75rem;
-    background: white;
+    background: var(--card);
     border: 1px solid var(--line);
     border-radius: .35rem;
     box-shadow: 0 .2rem .65rem #20352a24;

@@ -11,7 +11,7 @@ const portalTemplate = await readFile(new URL("./views/schedule.html",import.met
 const siteRoot = new URL("../", import.meta.url);
 const assets = new Set([
     "/Images/Logo.png", "/Images/Logo-Icon.ico", "/CSS-File/site.css",
-    "/CSS-File/schedule.css", "/CSS-File/login.css",
+    "/CSS-File/schedule.css", "/CSS-File/login.css", "/js/theme.js",
 ]);
 const publicFiles = new Set([...assets, "/about.html", "/contact.html", "/home.html",
     "/CSS-File/about.css", "/CSS-File/contact.css", "/CSS-File/home.css", "/js/contact.js", "/js/schedule.js"]);
@@ -38,7 +38,7 @@ async function loginPage(admin, error = "") {
     let page = template.replace("<!-- login-feedback -->", error ? `<p role="alert" class="feedback">${error}</p>` : "");
     if (admin) {
         page = page.replace(/<nav>[\s\S]*?<\/nav>/, "")
-            .replace('class="brand" href="home.html"', 'class="brand" href="/"')
+            .replace('class="brand" href="/home.html"', 'class="brand" href="/"')
             .replace(/<a class="text-link"[^>]*>[\s\S]*?<\/a>/, "")
             .replace("<h1>Campus login</h1>", "<h1>Admin login</h1>")
             .replace(/<p class="lead">[^<]*<\/p>/, '<p class="lead">Sign in with the administrator account linked to your Tailscale identity.</p>');
@@ -77,7 +77,7 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
         res.setHeader("X-Frame-Options", "DENY");
         const url = new URL(req.url, "http://localhost");
         const path = url.pathname;
-    if (!admin && req.method === "GET" && ["/indext","/indext.html"].includes(path)) return redirect(res,"/home.html"+url.search);
+    if (!admin && req.method === "GET" && ["/index","/index.html"].includes(path)) return redirect(res,"/home.html"+url.search);
         const identity = String(req.headers["tailscale-user-login"] || "").trim().toLowerCase();
         if (admin) {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);

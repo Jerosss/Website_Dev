@@ -1,6 +1,7 @@
 import { saveLocalRecurring } from "./local-meeting-edits.mjs";
 import { createHmac, randomBytes } from 'node:crypto';
 import { hashPassword } from './database.mjs';
+import { createAdminPage, nodeDefaults } from './admin-shell.mjs';
 
 const weekdays = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const views = {students:'Students', teachers:'Teachers', sections:'Sections', offerings:'Class offerings', conflicts:'Time conflicts'};
@@ -56,14 +57,25 @@ function url(view, key = '') {
 }
 
 function page(view, csrf, title, content) {
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)} | Schedule Class Location - AE</title><link rel="icon" href="/Images/Logo-Icon.ico"><link rel="stylesheet" href="/CSS-File/site.css"><link rel="stylesheet" href="/CSS-File/admin.css"></head>
-<body class="admin"><a href="#main" class="skip-link">Skip to content</a><header><div class="wrap header-row">
-<a class="brand" href="/admin"><img src="/Images/Logo.png" width="48" height="48" alt="">Schedule Class Location - AE</a>
-<nav aria-label="Admin services"><a href="/admin/semester-settings">Semester timetables</a><a href="/editor">Dated meeting editor</a><form action="/logout" method="post">${hidden('csrf',csrf)}<button>Log out</button></form></nav></div></header>
-<main id="main" class="wrap"><p class="context">Administration</p><h1>${escape(title)}</h1>
-<nav class="tabs" aria-label="Administration">${Object.entries(views).map(([key,label]) => `<a href="${escape(url(key))}"${view === key ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-${content}</main></body></html>`;
+    // Build navigation for the current view
+    const navItems = Object.entries(views).map(([key, label]) => ({
+        route: url(key),
+        label,
+    }));
+
+    return createAdminPage({
+        title,
+        content,
+        actor: { email: 'Administrator', role: 'admin' },
+        path: url(view),
+        nav: navItems,
+        brandHref: nodeDefaults.brandHref,
+        logoutHref: nodeDefaults.logoutHref,
+        logoutMethod: nodeDefaults.logoutMethod,
+        csrf,
+        css: nodeDefaults.css,
+        skipLinkTarget: nodeDefaults.skipLinkTarget,
+    });
 }
 
 function catalog(db, table) {

@@ -8,7 +8,7 @@
 .admin .panel a { color: var(--green); text-underline-offset: .2em; }
 .admin .panel a[aria-current=true] { font-weight: bold; }
 .admin .panel li, .admin summary { overflow-wrap: anywhere; }
-.admin select { display: block; width: 100%; margin: .2rem 0 .65rem; padding: .65rem; border: 1px solid #83968c; border-radius: .25rem; background: white; color: var(--ink); font: inherit; }
+.admin select { display: block; width: 100%; margin: .2rem 0 .65rem; padding: .65rem; border: 1px solid var(--line); border-radius: .25rem; background: var(--card); color: var(--ink); font: inherit; }
 .admin fieldset { min-width: 0; padding: 1rem; border: 1px solid var(--line); }
 .admin fieldset label { display: block; }
 .admin legend { font-weight: 600; padding: 0 .3rem; }

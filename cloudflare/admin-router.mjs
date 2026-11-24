@@ -1,4 +1,5 @@
 import { esc } from "../server/timetable-view.mjs";
+import { createAdminPage, workerDefaults, workerNav } from "../server/admin-shell.mjs";
 
 const headers = {
     "Cache-Control": "no-store",
@@ -7,15 +8,21 @@ const headers = {
     "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 const staticPaths = new Set(["/CSS-File/site.css", "/CSS-File/admin.css", "/CSS-File/schedule.css", "/Images/Logo.png", "/Images/Logo-Icon.ico"]);
-const labels = {"/accounts":"Accounts", "/admin/semester-settings":"Semester timetables", "/schedules":"Schedules", "/staff":"Administrators"};
 
 function page(path, content, actor) {
-    const links = Object.entries(labels).filter(([route]) => route !== "/staff" || actor.role === "owner")
-        .map(([route,label]) => '<a href="'+route+'"'+(route === path ? ' aria-current="page"' : '')+'>'+label+'</a>').join(" ");
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+labels[path]+' | SCL Administration</title>'+
-        '<link rel="icon" href="/Images/Logo-Icon.ico"><link rel="stylesheet" href="/CSS-File/site.css"><link rel="stylesheet" href="/CSS-File/schedule.css"><link rel="stylesheet" href="/CSS-File/admin.css"></head>'+
-        '<body class="admin"><a class="skip-link" href="#main">Skip to content</a><header><div class="wrap header-row"><a class="brand" href="/"><img src="/Images/Logo.png" width="48" height="48" alt="">Schedule Class Location - AE</a>'+
-        '<a href="/cdn-cgi/access/logout">Sign out</a></div></header><main id="main" class="wrap"><p class="context">Administration · '+esc(actor.email)+'</p><h1>'+labels[path]+'</h1><nav class="tabs">'+links+'</nav>'+content+'</main></body></html>';
+    return createAdminPage({
+        title: workerNav.find(n => n.route === path)?.label || 'Administration',
+        content,
+        actor: { email: actor.email, role: actor.role },
+        path,
+        nav: workerNav,
+        brandHref: workerDefaults.brandHref,
+        logoutHref: workerDefaults.logoutHref,
+        logoutMethod: workerDefaults.logoutMethod,
+        csrf: actor.csrf || '',
+        css: workerDefaults.css,
+        skipLinkTarget: workerDefaults.skipLinkTarget,
+    });
 }
 
 export function createAdminWorker(authorize, routes) {
