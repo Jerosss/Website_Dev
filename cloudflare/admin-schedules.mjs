@@ -1,5 +1,5 @@
 import { editMeeting } from "./meeting-edits.mjs";
-﻿import { campusToday, changeValues, editForm, esc, fail, intField, listClasses,
+import { campusToday, changeValues, editForm, esc, fail, intField, listClasses,
     requireMeetingDate, shiftDate, weekday } from "../server/timetable-view.mjs";
 import { guardAdminWrite } from "./admin-access.mjs";
 
