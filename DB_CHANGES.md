@@ -24,6 +24,6 @@ Local SQLite applies the migration when opened. Production D1 database `scl-db` 
 
 ## Campus entrance and room directory
 
-Migration `cloudflare/0012_room_directory.sql` advances SQLite from version 8 to 9. Local startup and the D1 import use the same SQL. Apply 0012 to the shared D1 before releasing either Worker. Production application is pending.
+Migration `cloudflare/0012_room_directory.sql` advances SQLite from version 8 to 9. Local startup and the D1 import use the same SQL. Production D1 database `scl-db` applied 0012 on November 26, 2026 (Asia/Manila), before both Workers deployed from commit `20edf52`. D1 reported success for all 11 statements.
 
 Buildings store the starting gate, entrance pins and verified outdoor approach. Rooms have a stable ID, a label unique within their building, floor and indoor directions. Recurring meetings, historical periods, dated changes and makeups now carry an optional room ID. Existing text and bookings are preserved and no real coordinates are seeded. Mapped selections copy the catalog names into the existing booking columns so mixed mapped and typed bookings still use the same conflict checks. Building and room labels are fixed in this pilot. Entrance names, pins, floors and directions can be corrected centrally.
