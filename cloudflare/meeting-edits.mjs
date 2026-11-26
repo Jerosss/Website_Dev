@@ -1,3 +1,4 @@
+import { applyRoom } from "../server/room-guide.mjs";
 ﻿import { datedPlan, recurringPlan, meetingImpact, previewMeeting, impactWrites, conflictText, offeringDetails } from "../server/meeting-impact.mjs";
 import { intField, fail } from "../server/timetable-view.mjs";
 import { historicalPeriod, meetingOnDate } from "../server/meeting-period.mjs";
@@ -19,19 +20,20 @@ export async function editMeeting(db,actor,fields,path,{recurring = false, admin
     if (!offeringId || (meeting && meeting.offering_id!==offeringId)) fail(404,"Meeting unavailable.");
     const authorized = "EXISTS(SELECT 1 FROM teaching_assignments t JOIN accounts a ON a.id=t.teacher_id WHERE a.role='teacher' AND a.archived=0 AND a.id=? AND t.offering_id=?)";
     if (!admin && !(await db.prepare("SELECT "+authorized+" allowed").bind(actorId,offeringId).first()).allowed) fail(403,"Teaching assignment required.");
+    applyRoom(fields,fields.get("room_id") && await db.prepare("SELECT * FROM room_directory WHERE id=?").bind(fields.get("room_id")).first());
     let plan,mutation;
     if (recurring) {
         const offering = await db.prepare(offeringDetails).bind(offeringId).first();
         if (!offering) fail(404,"Offering unavailable.");
         plan = recurringPlan(fields,offering,meetingId);
-        const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room,plan.date];
+        const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room,plan.roomId,plan.date];
         if (meeting) {
             if (meeting.version!==intField(fields.get("version"),1,"Reopen the meeting.")) fail(409,"The recurring meeting changed. Reopen the editor.");
             if (meeting.weekday!==plan.weekday && await db.prepare("SELECT 1 FROM meeting_changes WHERE meeting_id=? AND status<>'normal' LIMIT 1").bind(meetingId).first())
                 fail(409,"Restore active dated changes before switching its weekday.");
-            mutation = db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,effective_from=?,version=version+1 WHERE id=? AND version=?")
+            mutation = db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,room_id=?,effective_from=?,version=version+1 WHERE id=? AND version=?")
                 .bind(...values,meetingId,meeting.version);
-        } else mutation = db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,effective_from,offering_id) VALUES(?,?,?,?,?,?,?)").bind(...values,offeringId);
+        } else mutation = db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,room_id,effective_from,offering_id) VALUES(?,?,?,?,?,?,?,?)").bind(...values,offeringId);
     } else {
         if (meeting.version!==intField(fields.get("recurring_version"),1,"Reopen the meeting.")) fail(409,"The recurring meeting changed. Reopen the editor.");
         const original = fields.get("original_date");
@@ -42,11 +44,11 @@ export async function editMeeting(db,actor,fields,path,{recurring = false, admin
         const version = intField(fields.get("version"),0,"Reopen the meeting.");
         const current = await db.prepare("SELECT version FROM meeting_changes WHERE meeting_id=? AND original_date=?").bind(meetingId,plan.originalDate).first();
         if ((current?.version ?? 0)!==version) fail(409,"This meeting changed. Reopen the editor.");
-        mutation = db.prepare(`INSERT INTO meeting_changes(meeting_id,original_date,status,new_date,start_time,end_time,building,room,link,note,version,updated_by)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(meeting_id,original_date) DO UPDATE SET status=excluded.status,new_date=excluded.new_date,
-            start_time=excluded.start_time,end_time=excluded.end_time,building=excluded.building,room=excluded.room,link=excluded.link,
+        mutation = db.prepare(`INSERT INTO meeting_changes(meeting_id,original_date,status,new_date,start_time,end_time,building,room,room_id,link,note,version,updated_by)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(meeting_id,original_date) DO UPDATE SET status=excluded.status,new_date=excluded.new_date,
+            start_time=excluded.start_time,end_time=excluded.end_time,building=excluded.building,room=excluded.room,room_id=excluded.room_id,link=excluded.link,
             note=excluded.note,version=excluded.version,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`)
-            .bind(meetingId,plan.originalDate,v.status,v.newDate,v.start,v.end,v.building,v.room,v.link,v.note,version+1,actorId);
+            .bind(meetingId,plan.originalDate,v.status,v.newDate,v.start,v.end,v.building,v.room, v.roomId,v.link,v.note,version+1,actorId);
     }
     const impact = meetingImpact(plan);
     const {results} = await db.prepare(impact.sql).bind(...impact.args).all();

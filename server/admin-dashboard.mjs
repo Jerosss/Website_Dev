@@ -1,3 +1,4 @@
+import { roomInput, pickerAssets, directoryQuery } from "./room-guide.mjs";
 import { recurringConflicts } from "./recurring-conflicts.mjs";
 import { saveLocalRecurring } from "./local-meeting-edits.mjs";
 import { checkLocalTeacherAssignment } from "./teacher-assignment.mjs";
@@ -65,7 +66,8 @@ function page(view, csrf, title, content) {
         label,
     }));
     navItems.push(
-        { route: '/admin/semester-settings', label: 'Semester timetables' },
+        { route: '/admin/rooms', label: 'Campus rooms' },
+    { route: '/admin/semester-settings', label: 'Semester timetables' },
         { route: '/editor', label: 'Meeting editor' },
     );
 
@@ -140,9 +142,9 @@ function meetingsEditor(db, offering, csrf) {
         return form('meeting',csrf,hidden('offering',offering) + hidden('preview','1') + (meeting ? hidden('id',meeting.id) + hidden('recurring_version',meeting.version) : '') +
             select('Weekday','weekday',weekdays.slice(1).map((d,i) => [i+1,d]),meeting?.weekday ?? 1) +
             input('Start time','start_time',meeting?.start_time,'time') + input('End time','end_time',meeting?.end_time,'time') +
-            input('Building','building',meeting?.building) + input('Room','room',meeting?.room), 'Preview recurring meeting');
+            input('Building','building',meeting?.building) + roomInput("Room",meeting?.room,meeting?.room_id), 'Preview recurring meeting');
     }
-    return `<section class="panel"><h2>Recurring meetings</h2>${rows.map(r => `<details><summary>${weekdays[r.weekday]} ${escape(r.start_time)}–${escape(r.end_time)} · ${escape(r.building)}, ${escape(r.room)}</summary>${editor(r)}</details>`).join('')}
+    return pickerAssets(db.prepare(directoryQuery).all())+`<section class="panel"><h2>Recurring meetings</h2>${rows.map(r => `<details><summary>${weekdays[r.weekday]} ${escape(r.start_time)}–${escape(r.end_time)} · ${escape(r.building)}, ${escape(r.room)}</summary>${editor(r)}</details>`).join('')}
 <details${rows.length ? '' : ' open'}><summary>Add recurring meeting</summary>${editor(null)}</details></section>`;
 }
 

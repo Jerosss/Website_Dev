@@ -66,7 +66,7 @@ test("upgrading a version 6 installation preserves its existing timetable", t =>
 
     const db = openDatabase(path);
     try {
-        assert.equal(db.prepare("PRAGMA user_version").get().user_version, 8);
+        assert.equal(db.prepare("PRAGMA user_version").get().user_version, 9);
         assert.deepEqual({ ...db.prepare("SELECT effective_from, room FROM meeting_periods WHERE id=1").get() },
             { effective_from:"0001-01-01", room:"Former lab" });
         assert.equal(db.prepare("SELECT version FROM meetings WHERE id=1").get().version, 3);

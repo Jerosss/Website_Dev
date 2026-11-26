@@ -107,6 +107,7 @@ npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0009_schedule_support.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0010_meeting_periods.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0011_report_submissions.sql
+npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/0012_room_directory.sql
 node cloudflare/provision-admin-owner.mjs YOUR_VERIFIED_EMAIL | Set-Content -Encoding utf8 data/provision-first-owner.sql
 npx.cmd wrangler@4 d1 execute scl-db --remote --config cloudflare/wrangler.admin.jsonc --file data/provision-first-owner.sql
 npx.cmd wrangler@4 deploy --config cloudflare/wrangler.jsonc
@@ -114,3 +115,12 @@ npx.cmd wrangler@4 deploy --config cloudflare/wrangler.admin.jsonc
 ```
 
 4. Open the private hostname on your enrolled device and authenticate through Access. The owner manages invitations on **Administrators**. An invited admin needs both an invitation and access under your Cloudflare policy. Use **Accounts** to manage campus logins and enrollment, and **Schedules** to publish class changes. Verify that a changed meeting appears for an enrolled student on the public campus site.
+
+## Pilot a room route
+
+1. Walk from one campus gate to the student entrance and then to each of two doors. Record the campus name and address, gate name and coordinates, building name, entrance name and coordinates, and the landmarks and turns from gate to entrance. For each room record its posted label, signed floor, and steps from that entrance. Check stairs, lifts and opening hours where they affect this route.
+2. In the separate administration site, open **Campus rooms**. Add the building, enter the gate coordinates, place the entrance pin and save. Add the two rooms. Open **Preview student directions** for each. Open **Review walking link** to compare the saved Google Maps route with the walk. Confirm it to show the link to students. Moving either pin hides the link until the updated route is checked.
+3. In **My classes**, choose a building and room for an assigned recurring meeting. For a single occurrence open its date, select **Rescheduled**, choose the destination, preview and publish. **Makeup sessions** uses the same directory.
+4. Have a student unfamiliar with the building start at the named gate, open **Find room** on their own timetable, and reach each door using only those instructions. Record the first point where they hesitate, update the directions and repeat before expanding.
+
+Leaflet 1.9.4 is served by SCL. Opening the pin editor or room guide fetches public OpenStreetMap tiles. The pilot uses no map API key and does not request device location. The tile service is best-effort. See the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/) before expanding traffic.

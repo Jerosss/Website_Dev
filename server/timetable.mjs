@@ -1,3 +1,4 @@
+import { applyRoom, pickerAssets, directoryQuery } from "./room-guide.mjs";
 import { datedPlan, recurringFields } from "./meeting-impact.mjs";
 import { localImpact, localReceipts, saveLocalRecurring } from "./local-meeting-edits.mjs";
 import { readFileSync } from "node:fs";
@@ -67,7 +68,7 @@ function renderEditor(db, account, query, csrf, { admin = false, message = "" } 
         : query.get("saved") === "1" ? '<p role="status" class="editor-notice">Meeting change published.</p>' : "";
     const content = `<p class="lead">Choose a recurring meeting to update one class date.</p>${notice}
         <div class="editor-columns"><section class="timetable"><h2>Class meetings</h2>${classList(db, account, path, csrf)}</section>${editor}</div>`;
-    return layout(template, { title: admin ? "Meeting editor" : "My classes", content, admin, csrf });
+    return layout(template, { title: admin ? "Meeting editor" : "My classes", content:content+pickerAssets(db.prepare(directoryQuery).all()), admin, csrf });
 }
 function publishChange(db, account, form) {
     db.exec("BEGIN IMMEDIATE");
@@ -92,6 +93,7 @@ function publishChange(db, account, form) {
             const query = new URLSearchParams({ meeting_id: meeting.id, original_date: date });
             throw Object.assign(new Error("Another editor saved this meeting. Review the current details before publishing again."), { status: 409, query });
         }
+        applyRoom(form,form.get("room_id") && db.prepare("SELECT * FROM room_directory WHERE id=?").get(form.get("room_id")));
         const {value,plan} = datedPlan(form,meeting);
         const {preview,rows} = localImpact(db,plan,form,"/changes");
         if (preview) {
@@ -99,12 +101,12 @@ function publishChange(db, account, form) {
             return preview;
         }
         // Retain the version on restoration so a form opened before the first change stays stale.
-        db.prepare(`INSERT INTO meeting_changes(meeting_id,original_date,status,new_date,start_time,end_time,building,room,link,note,version,updated_by)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(meeting_id,original_date) DO UPDATE SET
+        db.prepare(`INSERT INTO meeting_changes(meeting_id,original_date,status,new_date,start_time,end_time,building,room,room_id,link,note,version,updated_by)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(meeting_id,original_date) DO UPDATE SET
             status=excluded.status,new_date=excluded.new_date,start_time=excluded.start_time,end_time=excluded.end_time,
-            building=excluded.building,room=excluded.room,link=excluded.link,note=excluded.note,version=excluded.version,
+            building=excluded.building,room=excluded.room,room_id=excluded.room_id,link=excluded.link,note=excluded.note,version=excluded.version,
             updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`)
-            .run(meeting.id, date, value.status, value.newDate, value.start, value.end, value.building, value.room, value.link, value.note, submitted + 1, account.id);
+            .run(meeting.id, date, value.status, value.newDate, value.start, value.end, value.building, value.room, value.roomId, value.link, value.note, submitted + 1, account.id);
         localReceipts(db,plan,account.login ?? account.id,rows);
         db.exec("COMMIT");
     } catch (error) {

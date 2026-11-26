@@ -80,6 +80,7 @@ export const workerDefaults = {
 /** Standard Worker admin navigation */
 export const workerNav = [
     { route: '/accounts', label: 'Accounts' },
+    { route: '/admin/rooms', label: 'Campus rooms' },
     { route: '/admin/semester-settings', label: 'Semester timetables' },
     { route: '/schedules', label: 'Schedules' },
     { route: '/conflicts', label: 'Time conflicts' },

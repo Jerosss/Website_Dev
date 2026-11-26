@@ -1,9 +1,11 @@
+import { roomAdmin } from "./room-admin.mjs";
 import { layout, fail } from "./timetable-view.mjs";
 import { handleEnrollment } from "./section-enrollment.mjs";
 import { handleMakeup, handleSemesterAdmin } from "./semester-admin.mjs";
 import { handleSupport, historyList } from "./schedule-support.mjs";
 
 const pages = {
+    "/admin/rooms": ["Campus rooms",roomAdmin,["admin"]],
     "/portal/enrollment": ["Section and class rosters",handleEnrollment,["teacher"]],
     "/portal/support": ["Updates and timetable reports",handleSupport,["student","teacher"]],
     "/makeups": ["Makeup sessions",handleMakeup,["teacher"]],

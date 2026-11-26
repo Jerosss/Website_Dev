@@ -1,3 +1,4 @@
+import { roomInput, roomGuide } from "./room-guide.mjs";
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const htmlEntities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 function esc(value) {
@@ -51,7 +52,7 @@ function layout(template, { title, content, csrf = "", admin = false, schedule =
     currentPath = admin ? "/editor" : student ? "/schedule.html" : "/login.html" }) {
     const home = admin ? "/" : "/home.html";
     const links = admin
-        ? [["/","Administration"],["/admin/semester-settings","Semester timetables"],["/editor","Meeting editor"]]
+        ? [["/","Administration"],["/admin/rooms","Campus rooms"],["/admin/semester-settings","Semester timetables"],["/editor","Meeting editor"]]
         : [
             ...(student ? [["/schedule.html","Schedule"]] : [["/login.html","My classes"],["/portal/enrollment","Rosters"],["/makeups","Makeup sessions"]]),
             ["/portal/support","Updates and reports"],["/home.html","Home"],["/about.html","About"],["/contact.html","Contact"]
@@ -59,7 +60,7 @@ function layout(template, { title, content, csrf = "", admin = false, schedule =
     const navigation = links.map(([href,label]) =>
         `<a href="${href}"${href===currentPath ? ' aria-current="page"' : ""}>${label}</a>`).join(" ");
     const fields = { title: esc(title), content, csrf: esc(csrf), home, navigation,
-        script: schedule ? '<script src="/js/schedule.js" defer></script>' : "" };
+        script: schedule ? '<script src="/js/schedule.js" defer></script><script src="/js/entrance-map.js" defer></script>' : "" };
     return template.replace(/\{\{(\w+)\}\}/g, (_, key) => fields[key]);
 }
 export function scheduledOn(meeting, date) {
@@ -112,7 +113,7 @@ function meetingRow(row) {
         <span class="weekday">${day}<time datetime="${esc(row.date)}">${esc(row.date)}</time></span>
         <div><h3>${esc(row.name)}</h3>${row.teachers ? `<small>${esc(row.teachers)}</small>` : ""}${label ? `<span class="change-label">${label}</span>` : ""}</div>
         <span class="class-time">${times(row.start_time, row.end_time)}</span>
-        <span class="location">${location}</span>
+        <div class="location">${location}${row.directions && ["regular","moved-to","makeup"].includes(row.kind) ? '<details class="find-room"><summary>Find room</summary>'+roomGuide(row)+'</details>' : ""}</div>
         ${detail || row.note ? `<div class="meeting-detail">${detail}${detail && row.note ? "<br>" : ""}${esc(row.note)}</div>` : ""}
     </li>`;
 }
@@ -177,7 +178,7 @@ function editForm(meeting, date, current, csrf, path, postPath = "/changes", hid
             ${field("new_date", "New date", "date", live.new_date ?? date)}
             <div class="form-pair">${field("start_time", "Starts", "time", live.start_time ?? meeting.start_time)}${field("end_time", "Ends", "time", live.end_time ?? meeting.end_time)}</div>
             ${field("building", "Building", "text", live.building ?? meeting.building, 'maxlength="200"')}
-            ${field("room", "Room", "text", live.room ?? meeting.room, 'maxlength="200"')}</fieldset>
+            ${roomInput("Room",live.room ?? meeting.room,live.status==="moved" ? live.room_id : meeting.room_id,false)}</fieldset>
           <label>Instructions for students (optional)<textarea name="note" rows="3" maxlength="2000">${esc(live.note)}</textarea></label>
           <p class="field-help">Students can read these instructions. Keep personal leave details private.</p>
           <button class="button" type="submit" name="preview" value="1">Preview change</button>

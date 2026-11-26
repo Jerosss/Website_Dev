@@ -1,3 +1,4 @@
+import { roomInput, pickerAssets, directoryQuery } from "../server/room-guide.mjs";
 import { editMeeting } from "./meeting-edits.mjs";
 import { editForm, esc, fail, intField, listClasses } from "../server/timetable-view.mjs";
 import { historicalPeriod, nextMeetingDate, meetingOnDate } from "../server/meeting-period.mjs";
@@ -19,7 +20,7 @@ function recurringForm(actor,offering,meeting) {
     const fields = hidden("offering_id",offering.id) + hidden("preview","1") + (meeting ? hidden("meeting_id",meeting.id)+hidden("version",meeting.version) : "") +
         '<label>Weekday<select name="weekday">'+days.map((d,i) => option(i+1,d,i+1===meeting?.weekday)).join("")+'</select></label>'+
         input("Starts","start_time","time",meeting?.start_time)+input("Ends","end_time","time",meeting?.end_time)+
-        input("Building","building","text",meeting?.building)+input("Room","room","text",meeting?.room);
+        input("Building","building","text",meeting?.building)+roomInput("Room",meeting?.room,meeting?.room_id);
     const label = meeting ? days[meeting.weekday-1]+" "+meeting.start_time : "Add recurring meeting";
     const remove = meeting ? removalForm(actor,"remove-meeting",hidden("meeting_id",meeting.id)+hidden("version",meeting.version),
         "Remove recurring meeting","Remove this weekly meeting and all its dated changes.") : "";
@@ -46,6 +47,7 @@ async function sectionEditor(db,actor,sectionId) {
 }
 
 export async function schedulesPage(db,actor,query = new URLSearchParams()) {
+    const picker = pickerAssets((await db.prepare(directoryQuery).all()).results);
     if (query.has("meeting_id")) {
         const meetingId = query.get("meeting_id");
         const currentSlot = await db.prepare(`SELECT m.*,o.name,o.sections,o.term_name FROM meetings m
@@ -55,7 +57,7 @@ export async function schedulesPage(db,actor,query = new URLSearchParams()) {
         const meeting = meetingOnDate(currentSlot,date,await db.prepare(historicalPeriod).bind(currentSlot.id,date).first());
         const current = await db.prepare("SELECT * FROM meeting_changes WHERE meeting_id=? AND original_date=?").bind(meeting.id,date).first();
         const name = describeOffering({...currentSlot,id:currentSlot.offering_id});
-        return '<p><a href="/schedules">Back to all schedules</a></p>'+
+        return picker+'<p><a href="/schedules">Back to all schedules</a></p>'+
             editForm({...meeting,name},date,current,actor.csrf,path,path,hidden("action","change")+hidden("recurring_version",meeting.version),true);
     }
     if (query.has("section_id")) return sectionEditor(db,actor,numeric(query,"section_id"));
@@ -84,7 +86,7 @@ export async function schedulesPage(db,actor,query = new URLSearchParams()) {
             "Remove "+labels.get(o.id)+", its meetings, dated changes, and teacher and student assignments.")+
         form(actor,"offering",hidden("id",o.id)+input("Offering name","name","text",o.name),"Rename")+"</details>").join("");
     const classes = catalog.results.map(o => ({id:o.id,name:labels.get(o.id)}));
-    return '<section class="panel"><h2>Dated changes</h2><p>Select a meeting time to change one class date.</p>'+listClasses(classes,slots.results,path)+
+    return picker+'<section class="panel"><h2>Dated changes</h2><p>Select a meeting time to change one class date.</p>'+listClasses(classes,slots.results,path)+
         (changesList ? "<h3>Published changes</h3><ul>"+changesList+"</ul>" : "")+'</section>'+
         '<section class="panel"><h2>Recurring meetings</h2>'+recurring+'</section>'+
         '<section class="panel"><h2>Class offerings</h2>'+offerings+form(actor,"offering",input("Offering name","name","text"),"Create offering")+'</section>'+

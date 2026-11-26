@@ -1,6 +1,6 @@
 import { campusToday, fail, requireMeetingDate, shiftDate, weekday } from "./timetable-view.mjs";
 
-export const historicalPeriod = `SELECT weekday,start_time,end_time,building,room FROM meeting_history
+export const historicalPeriod = `SELECT weekday,start_time,end_time,building,room,room_id FROM meeting_history
     WHERE meeting_id=? AND ? BETWEEN effective_from AND date(effective_until,'-1 day')`;
 
 export function nextMeetingDate(meeting) {

@@ -1,3 +1,4 @@
+import { applyRoom, pickerAssets, directoryQuery } from "./room-guide.mjs";
 import { offeringCatalog, describeOffering as describe } from "./offering-catalog.mjs";
 import { guardAdminWrite } from "../cloudflare/admin-access.mjs";
 import { campusToday, esc, fail, intField, weekday } from "./timetable-view.mjs";
@@ -117,9 +118,9 @@ async function publish(ctx) {
         stmt(db,'INSERT INTO schedule_notifications(account_id,message) SELECT id,? FROM ('+audience+')',message,semester),history(ctx,message));
     return '<p role="status">'+esc(message)+'</p>';
 }
-function makeupFields(ctx,offerings) {
+function makeupFields(ctx,offerings,rooms) {
     if (!offerings.length) return '<p>No assigned offerings.</p>';
-    return post(ctx,'makeup',select('Offering','offering_id',offerings.map(o=>({...o,name:describe(o)})))+
+    return pickerAssets(rooms)+post(ctx,'makeup',select('Offering','offering_id',offerings.map(o=>({...o,name:describe(o)})))+
         input('Makeup date','date','date')+input('Starts','start_time','time')+input('Ends','end_time','time')+
         input('Building','building')+input('Room','room'),'Preview makeup');
 }
@@ -133,6 +134,7 @@ async function makeup(ctx) {
     const start=form.get('start_time'),end=form.get('end_time');
     const time=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
     if (!time.test(start)||!time.test(end)||end<=start) fail(400,'Enter a valid meeting time.');
+    applyRoom(form,form.get("room_id") && await db.prepare("SELECT * FROM room_directory WHERE id=?").bind(form.get("room_id")).first());
     const building=word(form,'building'),room=word(form,'room');
     const impact=meetingImpact({offeringId:offering,date,start,end,building,room});
     const available=`NOT EXISTS(SELECT 1 FROM school_closures WHERE date=?) AND
@@ -145,12 +147,12 @@ async function makeup(ctx) {
     const conflicts=rows.filter(r=>r.kind!=='affected').map(r=>r.kind+' conflict with '+r.name+' on '+r.date+' at '+r.start_time+'–'+r.end_time);
     const attendees=rows.filter(r=>r.kind==='affected');
     const message=o.name+' makeup on '+date+' from '+start+' to '+end+' in '+building+', '+room+'.';
-    const result=await review(ctx,message,'<p>One occurrence · '+esc(describe(o))+' · '+esc(o.teachers || 'No teacher assigned')+'</p><p>Affected students: '+(attendees.map(r=>esc(r.name)).join(', ') || 'None')+'</p>',conflicts,rows);
+    const result=await review(ctx,message,'<p>One occurrence · '+esc(describe(o))+' · '+esc(o.teachers || 'No teacher assigned')+'</p><p>'+esc(form.get('guide_preview'))+'</p><p>Affected students: '+(attendees.map(r=>esc(r.name)).join(', ') || 'None')+'</p>',conflicts,rows);
     if (result) return result;
     await commit(ctx,guard(db,'EXISTS('+query+')',...args),guard(db,available,...dates),
         guard(db,"NOT EXISTS(SELECT 1 FROM ("+impact.sql+") WHERE kind<>'affected')",...impact.args),
         stmt(db,'INSERT INTO schedule_notifications(account_id,message) SELECT student_id,? FROM ('+impact.sql+") WHERE kind='affected'",message,...impact.args),
-        stmt(db,'INSERT INTO makeup_meetings(offering_id,date,start_time,end_time,building,room) VALUES(?,?,?,?,?,?)',offering,date,start,end,building,room),
+        stmt(db,'INSERT INTO makeup_meetings(offering_id,date,start_time,end_time,building,room,room_id) VALUES(?,?,?,?,?,?,?)',offering,date,start,end,building,room,form.get("room_id") || null),
         history(ctx,message,offering));
     return '<p role="status">'+esc(message)+'</p>';
 }
@@ -248,7 +250,7 @@ export async function handleMakeup(ctx) {
         return makeup(ctx);
     }
     const offerings=(await stmt(ctx.db,offeringCatalog+' WHERE EXISTS(SELECT 1 FROM teaching_assignments WHERE offering_id=o.id AND teacher_id=?) ORDER BY o.name,o.id',actorId(ctx)).all()).results;
-    return '<section class="panel"><h2>Makeup session</h2>'+makeupFields(ctx,offerings)+'</section>';
+    return '<section class="panel"><h2>Makeup session</h2>'+makeupFields(ctx,offerings,(await ctx.db.prepare(directoryQuery).all()).results)+'</section>';
 }
 export async function handleSemesterAdmin(ctx) {
     verify(ctx);
@@ -277,5 +279,5 @@ export async function handleSemesterAdmin(ctx) {
         '<section class="panel"><h2>School calendar</h2>'+list(closures.results,r=>esc(r.date)+' · '+esc(r.reason))+
         post(ctx,'closure',input('Closure date','date','date')+input('Reason','reason'),'Preview closure')+
         '<h3>Makeup sessions</h3>'+list(makeups.results,r=>esc(r.name)+' · '+esc(r.date)+' '+esc(r.start_time)+'–'+esc(r.end_time)+' · '+esc(r.building)+' '+esc(r.room))+
-        makeupFields(ctx,offerings.results)+'</section>';
+        makeupFields(ctx,offerings.results,(await ctx.db.prepare(directoryQuery).all()).results)+'</section>';
 }

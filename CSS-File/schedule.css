@@ -97,3 +97,13 @@
     .class-time { grid-column: 1; }
     .location { grid-column: 2; grid-row: 2 / 4; }
 }
+
+.find-room { margin-block: .45rem; }
+.find-room summary, .pin-editor summary { cursor: pointer; color: var(--green); }
+.room-guide { padding: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: .4rem; }
+.room-guide p { white-space: pre-line; overflow-wrap: anywhere; }
+.room-guide h4 { margin: .8rem 0 .25rem; }
+.entrance-map { height: 17rem; width: 100%; min-width: 0; margin-block: .75rem; background: var(--card); }
+.entrance-map .entrance-pin { border-radius: 50%; background: #165a3c; border: 3px solid white; box-shadow: 0 0 0 2px #133723; }
+.meeting:has(.find-room[open]) .location { grid-column: 1 / -1; grid-row: auto; }
+label[hidden] { display: none; }

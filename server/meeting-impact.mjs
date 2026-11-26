@@ -1,3 +1,4 @@
+import { roomInput } from "./room-guide.mjs";
 ﻿import { campusToday, changeValues, esc, fail, intField, requireMeetingDate } from "./timetable-view.mjs";
 
 // A recurring booking changes only at a term/enrollment boundary or an exceptional
@@ -84,6 +85,9 @@ export function datedPlan(fields, meeting) {
     const date = fields.get("original_date");
     requireMeetingDate(meeting,date);
     const value = changeValues(fields,meeting,date);
+    const sameLocation = value.building === meeting.building && value.room === meeting.room;
+    const defaultRoom = sameLocation && !fields.has("room_id") ? meeting.room_id : null;
+    value.roomId = value.status === "moved" ? fields.get("room_id") || defaultRoom || null : null;
     const plan = {offeringId:meeting.offering_id, meetingId:meeting.id, originalDate:date,
         date:value.newDate ?? date, start:value.start ?? meeting.start_time, end:value.end ?? meeting.end_time,
         building:value.status==="online" ? null : value.building ?? meeting.building,
@@ -108,7 +112,7 @@ export function recurringPlan(fields, offering, meetingId, today = campusToday()
     const building = location("building"), room = location("room");
     const date = offering.start_date && offering.start_date>today ? offering.start_date : today;
     const dayName = ["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][day];
-    return {offeringId:offering.id,meetingId,weekday:day,date,start,end,building,room,
+    return {roomId:fields.get("room_id") || null,offeringId:offering.id,meetingId,weekday:day,date,start,end,building,room,
         message:`${offering.name} · weekly on ${dayName} · ${start}–${end} · ${building}, ${room}`};
 }
 
@@ -125,6 +129,7 @@ export function previewMeeting(plan,rows,fields,path,offeringLabel = "") {
         `<input type="hidden" name="${esc(key)}" value="${esc(value)}">`).join("");
     return `<section class="panel"><h2>Review meeting change</h2>${offeringLabel ? "<p>"+esc(offeringLabel)+"</p>" : ""}<p>${esc(plan.message)}</p>
         <p>${plan.weekday ? "Recurring weekly" : "One occurrence"} · Effective ${esc(plan.date)}</p>
+        ${fields.get("guide_preview") && (plan.weekday || plan.moved) ? "<p>"+esc(fields.get("guide_preview"))+"</p>" : ""}
         <p>Affected students (${students.length}): ${students.join(", ") || "None"}</p>
         ${conflicts ? '<p role="alert">'+esc(conflicts)+'</p>' : '<form method="post" action="'+esc(path)+'">'+hidden+'<button>Publish change</button></form>'}</section>`;
 }
@@ -147,7 +152,7 @@ export function recurringFields(offerings,meetings,csrf,postPath) {
             <h3>${m ? "Edit weekly meeting" : "Add weekly meeting"}</h3><label>Weekday<select name="weekday">
             ${["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map((d,i)=>`<option value="${i+1}"${m?.weekday===i+1 ? " selected" : ""}>${d}</option>`).join("")}</select></label>
             ${field("start_time",m?.start_time,"time","Starts")}${field("end_time",m?.end_time,"time","Ends")}
-            ${field("building",m?.building,"text","Building")}${field("room",m?.room,"text","Room")}
+            ${field("building",m?.building,"text","Building")}${roomInput("Room",m?.room,m?.room_id)}
             <button name="preview" value="1">Preview weekly change</button></form>`).join("")+'</details>';
     }).join("")+'</section>';
 }

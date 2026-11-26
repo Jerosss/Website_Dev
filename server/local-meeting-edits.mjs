@@ -1,3 +1,4 @@
+import { applyRoom } from "./room-guide.mjs";
 ﻿import { conflictText, impactWrites, meetingImpact, offeringDetails, previewMeeting, recurringPlan } from "./meeting-impact.mjs";
 import { fail } from "./timetable-view.mjs";
 
@@ -20,6 +21,7 @@ export function saveLocalRecurring(db,fields,actor,path,legacy = false) {
     const offering = db.prepare(offeringDetails).get(offeringId);
     if (!offering) fail(404,"Offering unavailable.");
     if (actor?.role==="teacher" && !db.prepare("SELECT 1 FROM teaching_assignments WHERE teacher_id=? AND offering_id=?").get(actor.id,offeringId)) fail(403,"Teaching assignment required.");
+    applyRoom(fields,fields.get("room_id") && db.prepare("SELECT * FROM room_directory WHERE id=?").get(fields.get("room_id")));
     const plan = recurringPlan(fields,offering,id);
     if (id) {
         const meeting = db.prepare("SELECT * FROM meetings WHERE id=? AND offering_id=?").get(id,offering.id);
@@ -32,8 +34,8 @@ export function saveLocalRecurring(db,fields,actor,path,legacy = false) {
     }
     const {preview,rows} = localImpact(db,plan,fields,path);
     if (preview) return preview;
-    const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room,plan.date];
-    if (id) db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,effective_from=?,version=version+1 WHERE id=?").run(...values,id);
-    else db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,effective_from,offering_id) VALUES(?,?,?,?,?,?,?)").run(...values,offering.id);
+    const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room,plan.roomId,plan.date];
+    if (id) db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,room_id=?,effective_from=?,version=version+1 WHERE id=?").run(...values,id);
+    else db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,room_id,effective_from,offering_id) VALUES(?,?,?,?,?,?,?,?)").run(...values,offering.id);
     localReceipts(db,plan,actor?.login ?? actor?.id ?? "Administrator",rows);
 }

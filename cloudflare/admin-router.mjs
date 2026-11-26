@@ -9,7 +9,7 @@ const headers = {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": `default-src 'none'; script-src 'self' '${themeScriptHash}'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 };
-const staticPaths = new Set(["/CSS-File/site.css", "/CSS-File/admin.css", "/CSS-File/schedule.css", "/Images/Logo.png", "/Images/Logo-Icon.ico", "/js/theme.js"]);
+const staticPaths = new Set(["/CSS-File/site.css", "/CSS-File/admin.css", "/CSS-File/schedule.css", "/Images/Logo.png", "/Images/Logo-Icon.ico", "/js/theme.js","/js/room-picker.js","/js/entrance-map.js","/js/vendor/leaflet/leaflet.js","/js/vendor/leaflet/leaflet.css","/js/vendor/leaflet/LICENSE"]);
 
 function page(path, content, actor) {
     return createAdminPage({
@@ -50,7 +50,8 @@ export function createAdminWorker(authorize, routes) {
                 if (!content) return reply(null,303,{Location:path});
                 if (content.redirect) return reply(null,303,{Location:content.redirect});
             } else return reply("Method unavailable.",405,{Allow:"GET, POST"});
-            return reply(page(path,content,actor),200,{"Content-Type":"text/html; charset=utf-8"});
+            const policy = path === "/admin/rooms" ? {"Content-Security-Policy":headers["Content-Security-Policy"].replace("img-src 'self'", "img-src 'self' https://tile.openstreetmap.org"),"Referrer-Policy":"strict-origin"} : {};
+            return reply(page(path,content,actor),200,{"Content-Type":"text/html; charset=utf-8",...policy});
         } catch (error) {
             if (String(error.message).includes("admin_write_authorized")) return reply("Access revoked.",403);
             const status = [400,401,403,404,409,422,503].includes(error.status) ? error.status : 500;

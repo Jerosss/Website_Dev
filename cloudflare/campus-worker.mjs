@@ -1,3 +1,4 @@
+import { pickerAssets, directoryQuery } from "../server/room-guide.mjs";
 import { editMeeting } from "./meeting-edits.mjs";
 import { recurringFields } from "../server/meeting-impact.mjs";
 import { historicalPeriod, nextMeetingDate, meetingOnDate } from "../server/meeting-period.mjs";
@@ -48,7 +49,7 @@ async function teacherPage(db, account, query) {
     const notice = query.get("saved") === "1" ? '<p role="status">Meeting change published.</p>' : "";
     return html(layout(scheduleTemplate,{title:"My classes",csrf:account.csrf,
         content:notice+'<div class="editor-columns"><section class="timetable"><h2>Class meetings</h2>'+
-        listClasses(classes.results,meetings.results,"/login.html")+"</section>"+recurringFields(classes.results,meetings.results,account.csrf,"/changes")+editor+"</div>"}));
+        listClasses(classes.results,meetings.results,"/login.html")+"</section>"+recurringFields(classes.results,meetings.results,account.csrf,"/changes")+editor+"</div>"+pickerAssets((await db.prepare(directoryQuery).all()).results)}));
 }
 async function updateMeeting(db, account, form) {
     const recurring = form.get("scope")==="recurring";

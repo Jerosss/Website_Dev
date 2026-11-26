@@ -23,24 +23,24 @@ const weeklySql = `WITH RECURSIVE days(day) AS (
     SELECT m.id meeting_id,m.offering_id,d.day date,d.day original_date,
         CASE c.status WHEN 'moved' THEN 'moved-from' WHEN 'online' THEN 'online'
         WHEN 'cancelled' THEN 'cancelled' ELSE 'regular' END kind,
-        m.start_time,m.end_time,m.building,m.room,c.link,c.note,c.new_date,
+        m.start_time,m.end_time,m.building,m.room,m.room_id,c.link,c.note,c.new_date,
         m.start_time original_start,m.end_time original_end
     FROM days d JOIN meeting_periods m ON m.weekday=1+(CAST(strftime('%w',d.day) AS INTEGER)+6)%7
         AND m.effective_from<=d.day AND (m.effective_until IS NULL OR d.day<m.effective_until)
     LEFT JOIN meeting_changes c ON c.meeting_id=m.id AND c.original_date=d.day
     WHERE c.status IS NULL OR c.status!='moved' OR c.new_date!=d.day
     UNION ALL
-    SELECT m.id,m.offering_id,d.day,c.original_date,'moved-to',c.start_time,c.end_time,c.building,c.room,
+    SELECT m.id,m.offering_id,d.day,c.original_date,'moved-to',c.start_time,c.end_time,c.building,c.room,c.room_id,
         NULL,c.note,d.day,m.start_time,m.end_time
     FROM days d JOIN meeting_changes c ON c.status='moved' AND c.new_date=d.day JOIN meeting_periods m ON m.id=c.meeting_id
         AND m.effective_from<=c.original_date AND (m.effective_until IS NULL OR c.original_date<m.effective_until)
     UNION ALL
-    SELECT k.id,k.offering_id,d.day,d.day,'makeup',k.start_time,k.end_time,k.building,k.room,NULL,k.note,NULL,NULL,NULL
+    SELECT k.id,k.offering_id,d.day,d.day,'makeup',k.start_time,k.end_time,k.building,k.room,k.room_id,NULL,k.note,NULL,NULL,NULL
     FROM days d JOIN makeup_meetings k ON k.date=d.day
 )
-SELECT slot.*,o.name,(SELECT group_concat(a.login, ', ') FROM teaching_assignments ta
+SELECT slot.*,r.floor,r.directions,r.entrance,r.latitude,r.longitude,r.gate,r.gate_lat,r.gate_lng,r.approach,r.walking_verified,o.name,(SELECT group_concat(a.login, ', ') FROM teaching_assignments ta
     JOIN accounts a ON a.id=ta.teacher_id WHERE a.archived=0 AND ta.offering_id=o.id) teachers
-FROM slots slot JOIN offerings o ON o.id=slot.offering_id
+FROM slots slot LEFT JOIN room_directory r ON r.id=slot.room_id JOIN offerings o ON o.id=slot.offering_id
 WHERE EXISTS (SELECT 1 FROM (${effectiveEnrollment("slot.date")}) eligible
     WHERE eligible.student_id=? AND eligible.offering_id=slot.offering_id)
 AND (slot.kind='makeup' OR NOT EXISTS (SELECT 1 FROM school_closures c WHERE c.date=slot.date))

@@ -11,7 +11,7 @@ const publicFiles = [
     "Images/Logo.png", "Images/Logo-Icon.ico",
     "CSS-File/about.css", "CSS-File/contact.css", "CSS-File/home.css",
     "CSS-File/site.css", "CSS-File/login.css", "CSS-File/schedule.css",
-    "js/contact.js", "js/schedule.js", "js/theme.js",
+    "js/contact.js", "js/schedule.js", "js/theme.js","js/room-picker.js","js/entrance-map.js","js/vendor/leaflet/leaflet.js","js/vendor/leaflet/leaflet.css","js/vendor/leaflet/LICENSE",
 ];
 
 // Wrangler uploads this whole directory, including leftovers from earlier builds.

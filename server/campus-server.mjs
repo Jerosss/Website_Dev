@@ -11,7 +11,7 @@ const portalTemplate = await readFile(new URL("./views/schedule.html",import.met
 const siteRoot = new URL("../", import.meta.url);
 const assets = new Set([
     "/Images/Logo.png", "/Images/Logo-Icon.ico", "/CSS-File/site.css",
-    "/CSS-File/schedule.css", "/CSS-File/login.css", "/js/theme.js",
+    "/CSS-File/schedule.css", "/CSS-File/login.css", "/js/theme.js","/js/room-picker.js","/js/entrance-map.js","/js/vendor/leaflet/leaflet.js","/js/vendor/leaflet/leaflet.css","/js/vendor/leaflet/LICENSE",
 ]);
 const publicFiles = new Set([...assets, "/about.html", "/contact.html", "/home.html",
     "/CSS-File/about.css", "/CSS-File/contact.css", "/CSS-File/home.css", "/js/contact.js", "/js/schedule.js"]);
@@ -67,7 +67,7 @@ async function serveAsset(req, res, path, admin) {
         const tag = `"${size.toString(16)}-${mtimeNs.toString(16)}"`;
         const extension = path.split(".").pop();
         const cache = admin ? "private, no-cache" : extension === "html" ? "public, no-cache" : "public, max-age=300";
-        const headers = { "Content-Type":types[extension], "Cache-Control":cache, ETag:"W/"+tag };
+        const headers = { "Content-Type":types[extension] || "text/plain", "Cache-Control":cache, ETag:"W/"+tag };
         const validators = (req.headers["if-none-match"] || "").split(",");
         if (validators.some(value => value.trim() === "*" || value.trim().replace(/^W\//,"") === tag)) {
             return res.writeHead(304,headers).end();
