@@ -1,1 +1,0 @@
-# SDD ledger — plan: docs/superpowers/plans/2026-11-24-fix-and-polish-site-and-admin.md
