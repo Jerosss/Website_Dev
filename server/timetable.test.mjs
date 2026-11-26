@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { openDatabase, setAccount } from "./database.mjs";
 import { renderEditor, renderSchedule, publishChange } from "./timetable.mjs";
 import { manageAdmin } from "./admin-dashboard.mjs";
+import { localDb } from "./local-db.mjs";
+import { portalPage } from "./scheduling-portal.mjs";
 
 const params = values => new URLSearchParams(values);
 const monday = "2026-11-23";
@@ -21,6 +23,24 @@ function setup(t) {
     db.prepare("INSERT INTO teaching_assignments(teacher_id,offering_id) VALUES (?,1)").run(teacher.id);
     return { db, ana, ben, teacher, admin };
 }
+
+test("campus and admin navigation identifies only the page being viewed", async t => {
+    const {db,ana,teacher,admin} = setup(t);
+    const check = (html,expected) => {
+        const navigation = /<nav>([\s\S]*?)<\/nav>/.exec(html)[1];
+        const current = [...navigation.matchAll(/<a href="([^"]+)" aria-current="page">/g)].map(match => match[1]);
+        assert.deepEqual(current,[expected]);
+    };
+    check(renderSchedule(db,ana,week),"/schedule.html");
+    check(renderEditor(db,teacher,selection,"token"),"/login.html");
+    check(renderEditor(db,admin,selection,"token",{admin:true}),"/editor");
+    for (const [user,path] of [[teacher,"/portal/enrollment"],[teacher,"/makeups"],[teacher,"/portal/support"],
+        [ana,"/portal/support"],[admin,"/admin/semester-settings"]]) {
+        const url = new URL(path+"?page=1","https://campus.test");
+        const page = await portalPage("<nav>{{navigation}}</nav>",{db:localDb(db),url,user,csrf:"token",form:null});
+        check(page,path);
+    }
+});
 
 test("a teacher must review a recurring room edit before publishing a dated change", t => {
     const { db, teacher } = setup(t);

@@ -37,6 +37,67 @@ function scheduleForm(page, action, keys = {}) {
     assert.fail("Missing schedule form: " + action);
 }
 
+test("schedule controls identify same-named offerings before editing or removal", async t => {
+    const {sqlite,visit} = scheduleFixture(t);
+    sqlite.exec(`INSERT INTO semesters(id,name,start_date,end_date) VALUES(1,'Spring & Summer','2027-01-01','2027-05-31');
+        INSERT INTO sections(id,name) VALUES(2,'Section B');
+        INSERT INTO offerings(id,name,semester_id) VALUES(6,'Biology',1);
+        INSERT INTO section_offerings VALUES(2,6);
+        INSERT INTO meetings(id,offering_id,weekday,start_time,end_time,building,room) VALUES(6,6,1,'08:00','09:30','Science Hall','204');
+        INSERT INTO meeting_changes(meeting_id,original_date,status,updated_by)
+            SELECT 6,'2027-01-04','cancelled',account_id FROM admin_identities`);
+    const page = await (await visit("/schedules")).text();
+    const section = await (await visit("/schedules?section_id=2")).text();
+    const spring = "Biology · Section B · Spring &amp; Summer (#6)";
+    const existing = "Biology · Section A · Existing timetable (#1)";
+    for (const [id,label] of [[1,existing],[6,spring]]) {
+        assert.ok(page.includes(`<h3>${label}</h3>`), "dated meeting list");
+        assert.equal(page.split(`<summary>${label}</summary>`).length-1,2, "recurring and offering controls");
+        assert.ok(section.includes(`<option value="${id}">${label}</option>`), "section assignment choices");
+        const removal = [...page.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map(match => match[0]).find(form =>
+            form.includes('name="action" value="remove-offering"') && form.includes(`name="offering_id" value="${id}"`));
+        assert.ok(removal.includes(label), "removal confirmation names its target");
+    }
+    assert.ok(page.includes(`${spring} · 2027-01-04`), "published changes");
+    const editor = await (await visit("/schedules?meeting_id=6&original_date=2027-01-04")).text();
+    assert.ok(editor.includes(`<h2>${spring}</h2>`));
+    const fields = scheduleForm(editor,"change");
+    fields.set("status","normal");
+    fields.set("preview","1");
+    const preview = await (await visit("/schedules",fields)).text();
+    assert.ok(preview.includes(spring), "publish preview identifies the offering");
+    const remove = scheduleForm(page,"remove-offering",{offering_id:"6"});
+    remove.set("confirm","yes");
+    assert.equal((await visit("/schedules",remove)).status,303);
+    assert.deepEqual(sqlite.prepare("SELECT id FROM offerings WHERE name='Biology'").all().map(o=>o.id),[1]);
+});
+
+test("only the selected section loads assignment forms and keeps the editor open after a change", async t => {
+    const {sqlite,visit} = scheduleFixture(t);
+    sqlite.exec(`INSERT INTO sections(id,name) VALUES (2,'Section B'),(3,'Retired');
+        UPDATE sections SET archived=1 WHERE id=3;
+        INSERT INTO section_offerings VALUES (2,1)`);
+    const page = await (await visit("/schedules")).text();
+    assert.doesNotMatch(page,/name="action" value="section-offering"/);
+    assert.ok(page.includes('<a href="/schedules?section_id=2">Section B</a>'));
+    assert.ok(!page.includes('/schedules?section_id=3'));
+    const section = await (await visit("/schedules?section_id=2")).text();
+    assert.ok(section.includes("<h2>Section B</h2>"));
+    assert.ok(!section.includes('name="section_id" value="1"'));
+    assert.ok(!section.includes('name="action" value="remove-offering"'));
+    const add = scheduleForm(section,"section-offering",{section_id:"2",operation:"add"});
+    add.set("offering_id","2");
+    const response = await visit("/schedules",add);
+    assert.equal(response.status,303);
+    assert.equal(response.headers.get("Location"),"/schedules?section_id=2");
+    const updated = await (await visit(response.headers.get("Location"))).text();
+    const remove = scheduleForm(updated,"section-offering",{section_id:"2",operation:"remove"});
+    remove.set("offering_id","2");
+    assert.equal((await visit("/schedules",remove)).status,303);
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM section_offerings WHERE section_id=2").get().n,1);
+    for (const id of [3,99]) assert.equal((await visit("/schedules?section_id="+id)).status,404);
+});
+
 test("admin opens a date, publishes a move and sees it in the editor and schedule list", async t => {
     const {visit} = scheduleFixture(t);
     const original = "2026-11-23";
@@ -67,8 +128,8 @@ test("confirmed removals delete individual meetings, sections and subjects throu
         INSERT INTO accounts(login,role,password_hash,section_id) VALUES ('learner','student','fixture',1);
         INSERT INTO meeting_changes(meeting_id,original_date,status,updated_by) SELECT 1,'2026-11-23','cancelled',account_id FROM admin_identities`);
     const page = await (await visit("/schedules")).text();
-    async function remove(action,keys) {
-        const fields = scheduleForm(page,action,keys);
+    async function remove(action,keys,source = page) {
+        const fields = scheduleForm(source,action,keys);
         assert.equal((await visit("/schedules",fields)).status,400);
         fields.set("confirm","yes");
         assert.equal((await visit("/schedules",fields)).status,303);
@@ -77,15 +138,17 @@ test("confirmed removals delete individual meetings, sections and subjects throu
     await remove("remove-meeting",{meeting_id:"1"});
     assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM meeting_changes").get().n,0);
     assert.ok(sqlite.prepare("SELECT id FROM offerings WHERE id=1").get());
-    const occupied = scheduleForm(page,"remove-section",{section_id:"1"});
+    const sectionA = await (await visit("/schedules?section_id=1")).text();
+    const sectionB = await (await visit("/schedules?section_id=2")).text();
+    const occupied = scheduleForm(sectionA,"remove-section",{section_id:"1"});
     occupied.set("confirm","yes");
     assert.equal((await visit("/schedules",occupied)).status,409);
     assert.equal(sqlite.prepare("SELECT section_id FROM accounts WHERE login='learner'").get().section_id,1);
     sqlite.exec("UPDATE accounts SET section_id=NULL WHERE login='learner'");
-    await remove("remove-section",{section_id:"1"});
+    await remove("remove-section",{section_id:"1"},sectionA);
     assert.equal(sqlite.prepare("SELECT archived FROM sections WHERE id=1").get().archived,1);
     assert.equal(sqlite.prepare("SELECT section_id FROM accounts WHERE login='learner'").get().section_id,null);
-    await remove("remove-section",{section_id:"2"});
+    await remove("remove-section",{section_id:"2"},sectionB);
     await remove("remove-offering",{offering_id:"2"});
     assert.equal(sqlite.prepare("SELECT id FROM meetings WHERE offering_id=2").get(),undefined);
     assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM meetings").get().n,3);

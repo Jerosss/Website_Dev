@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { createTestD1 } from "../cloudflare/testing/d1-test-database.mjs";
 import { handleEnrollment } from "./section-enrollment.mjs";
 import { studentWeek } from "./student-week.mjs";
+import { openDatabase } from "./database.mjs";
+import { localDb } from "./local-db.mjs";
 
 const adviser = {id:1,role:"teacher",login:"adviser"};
 const receiver = {id:2,role:"teacher",login:"receiver"};
 const start = "2026-11-23", end = "2026-12-06";
-function fixture() {
-    const {db,sqlite} = createTestD1();
+function fixture({db,sqlite} = createTestD1()) {
     sqlite.exec(`
         INSERT INTO sections VALUES(2,'B',0),(3,'C',0);
         INSERT INTO accounts(id,login,role,password_hash,section_id) VALUES
@@ -32,6 +33,16 @@ function fixture() {
     const confirm = (user,token) => call(user,{csrf:"csrf",action:"confirm",token},true);
     return {sqlite,db,call,preview,confirm};
 }
+test("local adviser can confirm a switch once using the local installation schema",async t=>{
+    const sqlite = openDatabase(":memory:");
+    t.after(()=>sqlite.close());
+    const f = fixture({sqlite,db:localDb(sqlite)});
+    const token = await f.preview(adviser,3);
+    await f.confirm(adviser,token);
+    await assert.rejects(f.confirm(adviser,token),{status:409});
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM enrollment_switches").get().n,1);
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM schedule_history").get().n,1);
+});
 test("adviser preview, dated rosters and schedule follow the one switched student",async()=>{
     const f = fixture();
     assert.match(await f.call(adviser,{student:3,from:2,start,end}),/1 seats available/);

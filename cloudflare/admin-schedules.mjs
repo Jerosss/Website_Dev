@@ -1,7 +1,8 @@
 import { editMeeting } from "./meeting-edits.mjs";
-import { campusToday, changeValues, editForm, esc, fail, intField, listClasses,
-    requireMeetingDate, shiftDate, weekday } from "../server/timetable-view.mjs";
+import { editForm, esc, fail, intField, listClasses } from "../server/timetable-view.mjs";
+import { historicalPeriod, nextMeetingDate, meetingOnDate } from "../server/meeting-period.mjs";
 import { guardAdminWrite } from "./admin-access.mjs";
+import { offeringCatalog, describeOffering } from "../server/offering-catalog.mjs";
 
 const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const path = "/schedules";
@@ -12,7 +13,7 @@ function form(actor,action,fields,button) {
     return `<form method="post" action="${path}">${hidden("csrf",actor.csrf)}${hidden("action",action)}${fields}<button>${button}</button></form>`;
 }
 function removalForm(actor,action,fields,label,impact) {
-    return form(actor,action,fields+'<label class="removal-confirm"><input type="checkbox" name="confirm" value="yes" required> '+impact+'</label>',label);
+    return form(actor,action,fields+'<label class="removal-confirm"><input type="checkbox" name="confirm" value="yes" required> '+esc(impact)+'</label>',label);
 }
 function recurringForm(actor,offering,meeting) {
     const fields = hidden("offering_id",offering.id) + hidden("preview","1") + (meeting ? hidden("meeting_id",meeting.id)+hidden("version",meeting.version) : "") +
@@ -25,57 +26,69 @@ function recurringForm(actor,offering,meeting) {
     return "<details><summary>"+label+"</summary>"+form(actor,"meeting",fields,"Preview recurring meeting")+remove+"</details>";
 }
 
+async function sectionEditor(db,actor,sectionId) {
+    const section = await db.prepare("SELECT id,name FROM sections WHERE id=? AND archived=0").bind(sectionId).first();
+    if (!section) fail(404,"Section unavailable.");
+    const {results} = await db.prepare(`SELECT catalog.*,EXISTS (
+        SELECT 1 FROM section_offerings assigned WHERE assigned.section_id=? AND assigned.offering_id=catalog.id
+    ) AS assigned FROM (${offeringCatalog}) catalog ORDER BY catalog.name,catalog.id`).bind(sectionId).all();
+    const sectionField = hidden("section_id",sectionId);
+    const controls = ["add","remove"].map(operation => {
+        const choices = results.filter(o => Boolean(o.assigned)===(operation==="remove"));
+        if (!choices.length) return "";
+        return form(actor,"section-offering",sectionField+hidden("operation",operation)+
+            '<label>Class offering<select name="offering_id">'+choices.map(o => option(o.id,describeOffering(o))).join("")+'</select></label>',
+            operation==="add" ? "Add to section" : "Remove from section");
+    }).join("");
+    const remove = removalForm(actor,"remove-section",sectionField,"Archive section",
+        "Move all enrolled students before archiving this section. Restore it from Accounts.");
+    return '<p><a href="/schedules#sections">Back to sections</a></p><section class="panel"><h2>'+esc(section.name)+'</h2>'+controls+remove+'</section>';
+}
+
 export async function schedulesPage(db,actor,query = new URLSearchParams()) {
-    const [catalog,slots,sections,links] = await db.batch([
-        db.prepare("SELECT id,name FROM offerings ORDER BY name,id"),
-        db.prepare("SELECT m.*,o.name FROM meetings m JOIN offerings o ON m.offering_id=o.id ORDER BY weekday,start_time,m.id"),
-        db.prepare("SELECT id,name FROM sections WHERE archived=0 ORDER BY name,id"),
-        db.prepare("SELECT section_id,offering_id FROM section_offerings")
-    ]);
     if (query.has("meeting_id")) {
-        const meeting = slots.results.find(row => String(row.id)===query.get("meeting_id"));
-        if (!meeting) fail(404,"Meeting unavailable.");
-        const today = campusToday();
-        const date = query.get("original_date") ?? shiftDate(today,(meeting.weekday-weekday(today)+7)%7);
-        requireMeetingDate(meeting,date);
+        const meetingId = query.get("meeting_id");
+        const currentSlot = await db.prepare(`SELECT m.*,o.name,o.sections,o.term_name FROM meetings m
+            JOIN (${offeringCatalog}) o ON o.id=m.offering_id WHERE m.id=?`).bind(meetingId).first();
+        if (!currentSlot || String(currentSlot.id)!==meetingId) fail(404,"Meeting unavailable.");
+        const date = query.get("original_date") ?? nextMeetingDate(currentSlot);
+        const meeting = meetingOnDate(currentSlot,date,await db.prepare(historicalPeriod).bind(currentSlot.id,date).first());
         const current = await db.prepare("SELECT * FROM meeting_changes WHERE meeting_id=? AND original_date=?").bind(meeting.id,date).first();
+        const name = describeOffering({...currentSlot,id:currentSlot.offering_id});
         return '<p><a href="/schedules">Back to all schedules</a></p>'+
-            editForm(meeting,date,current,actor.csrf,path,path,hidden("action","change")+hidden("recurring_version",meeting.version),true);
+            editForm({...meeting,name},date,current,actor.csrf,path,path,hidden("action","change")+hidden("recurring_version",meeting.version),true);
     }
-    const changes = await db.prepare(`SELECT c.meeting_id,c.original_date,c.status,c.new_date,c.start_time,c.end_time,c.building,c.room,o.name
-        FROM meeting_changes c JOIN meetings m ON m.id=c.meeting_id JOIN offerings o ON o.id=m.offering_id
-        WHERE c.status<>'normal' ORDER BY c.original_date DESC,o.name,c.meeting_id`).all();
+    if (query.has("section_id")) return sectionEditor(db,actor,numeric(query,"section_id"));
+    const [catalog,slots,sections,changes] = await db.batch([
+        db.prepare(offeringCatalog+" ORDER BY o.name,o.id"),
+        db.prepare("SELECT * FROM meetings ORDER BY weekday,start_time,id"),
+        db.prepare("SELECT id,name FROM sections WHERE archived=0 ORDER BY name,id"),
+        db.prepare(`SELECT c.meeting_id,c.original_date,c.status,c.new_date,c.start_time,c.end_time,c.building,c.room,m.offering_id
+            FROM meeting_changes c JOIN meetings m ON m.id=c.meeting_id JOIN offerings o ON o.id=m.offering_id
+            WHERE c.status<>'normal' ORDER BY c.original_date DESC,o.name,c.meeting_id`)
+    ]);
+    const labels = new Map(catalog.results.map(o => [o.id,describeOffering(o)]));
     const changesList = changes.results.map(c => {
         const status = c.status==="moved" ? "Rescheduled to "+[c.new_date,c.start_time+"–"+c.end_time,c.building,c.room].join(" · ") :
             c.status==="online" ? "Online" : "Cancelled";
-        return `<li><a href="/schedules?meeting_id=${c.meeting_id}&amp;original_date=${esc(c.original_date)}">${esc(c.name)} · ${esc(c.original_date)} · ${esc(status)}</a></li>`;
+        return `<li><a href="/schedules?meeting_id=${c.meeting_id}&amp;original_date=${esc(c.original_date)}">${esc(labels.get(c.offering_id))} · ${esc(c.original_date)} · ${esc(status)}</a></li>`;
     }).join("");
+    const meetingsByOffering = Map.groupBy(slots.results,m => m.offering_id);
     const recurring = catalog.results.map(offering => {
-        const meetings = slots.results.filter(row => row.offering_id===offering.id);
-        return "<details><summary>"+esc(offering.name)+"</summary>"+[...meetings,null].map(m => recurringForm(actor,offering,m)).join("")+"</details>";
+        const meetings = meetingsByOffering.get(offering.id) ?? [];
+        return "<details><summary>"+esc(labels.get(offering.id))+"</summary>"+[...meetings,null].map(m => recurringForm(actor,offering,m)).join("")+"</details>";
     }).join("");
-    const sectionEditor = sections.results.map(section => {
-        const assigned = new Set(links.results.filter(row => row.section_id===section.id).map(row => row.offering_id));
-        const controls = ["add","remove"].map(operation => {
-            const choices = catalog.results.filter(o => assigned.has(o.id)===(operation==="remove"));
-            if (!choices.length) return "";
-            return form(actor,"section-offering",hidden("section_id",section.id)+hidden("operation",operation)+
-                "<label>Class offering<select name=\"offering_id\">"+choices.map(o => option(o.id,o.name)).join("")+"</select></label>",
-                operation==="add" ? "Add to section" : "Remove from section");
-        }).join("");
-        const remove = removalForm(actor,"remove-section",hidden("section_id",section.id),"Archive section",
-            "Move all enrolled students before archiving this section. Restore it from Accounts.");
-        return "<details><summary>"+esc(section.name)+"</summary>"+controls+remove+"</details>";
-    }).join("");
-    const offerings = catalog.results.map(o => "<details><summary>"+esc(o.name)+"</summary>"+
+    const sectionLinks = sections.results.map(s => `<li><a href="/schedules?section_id=${s.id}">${esc(s.name)}</a></li>`).join("");
+    const offerings = catalog.results.map(o => "<details><summary>"+esc(labels.get(o.id))+"</summary>"+
         removalForm(actor,"remove-offering",hidden("offering_id",o.id),"Remove subject",
-            "Remove this subject, its meetings, dated changes, and teacher and student assignments.")+
+            "Remove "+labels.get(o.id)+", its meetings, dated changes, and teacher and student assignments.")+
         form(actor,"offering",hidden("id",o.id)+input("Offering name","name","text",o.name),"Rename")+"</details>").join("");
-    return '<section class="panel"><h2>Dated changes</h2><p>Select a meeting time to change one class date.</p>'+listClasses(catalog.results,slots.results,path)+
+    const classes = catalog.results.map(o => ({id:o.id,name:labels.get(o.id)}));
+    return '<section class="panel"><h2>Dated changes</h2><p>Select a meeting time to change one class date.</p>'+listClasses(classes,slots.results,path)+
         (changesList ? "<h3>Published changes</h3><ul>"+changesList+"</ul>" : "")+'</section>'+
         '<section class="panel"><h2>Recurring meetings</h2>'+recurring+'</section>'+
         '<section class="panel"><h2>Class offerings</h2>'+offerings+form(actor,"offering",input("Offering name","name","text"),"Create offering")+'</section>'+
-        '<section class="panel"><h2>Sections</h2>'+sectionEditor+form(actor,"section",input("Section name","name","text"),"Create section")+'</section>';
+        '<section class="panel" id="sections"><h2>Sections</h2><ul>'+sectionLinks+'</ul>'+form(actor,"section",input("Section name","name","text"),"Create section")+'</section>';
 }
 
 const numeric = (fields,key,min=1) => intField(fields.get(key),min,"Choose a valid "+key.replaceAll("_"," ")+".");
@@ -139,8 +152,9 @@ export async function schedulesAction(db,actor,fields) {
             if (!["add","remove"].includes(operation)) fail(400,"Choose a section operation.");
             const sql = operation==="add" ? "INSERT INTO section_offerings(section_id,offering_id) SELECT id,?2 FROM sections WHERE id=?1 AND archived=0 ON CONFLICT DO NOTHING" :
                 "DELETE FROM section_offerings WHERE section_id=?1 AND offering_id=?2 AND section_id IN (SELECT id FROM sections WHERE archived=0)";
-            await write(db,actor,db.prepare(sql).bind(numeric(fields,"section_id"),numeric(fields,"offering_id")),"Section assignments changed. Reopen the form.");
-            break;
+            const sectionId = numeric(fields,"section_id");
+            await write(db,actor,db.prepare(sql).bind(sectionId,numeric(fields,"offering_id")),"Section assignments changed. Reopen the form.");
+            return {redirect:path+"?section_id="+sectionId};
         }
         default: fail(400,"Choose a schedule action.");
     }

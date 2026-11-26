@@ -47,23 +47,30 @@ function safeLink(value) {
         return "";
     }
 }
-function layout(template, { title, content, csrf = "", admin = false, schedule = false, student = schedule }) {
+function layout(template, { title, content, csrf = "", admin = false, schedule = false, student = schedule,
+    currentPath = admin ? "/editor" : student ? "/schedule.html" : "/login.html" }) {
     const home = admin ? "/" : "/home.html";
-    const navigation = admin
-        ? '<a href="/">Administration</a><a href="/admin/semester-settings">Semester timetables</a><a href="/editor" aria-current="page">Meeting editor</a>'
-        : `<a href="${student ? "/schedule.html" : "/login.html"}" aria-current="page">${student ? "Schedule" : "My classes"}</a>
-           ${student ? "" : '<a href="/portal/enrollment">Rosters</a><a href="/makeups">Makeup sessions</a>'}<a href="/portal/support">Updates and reports</a>
-           <a href="/home.html">Home</a><a href="/about.html">About</a><a href="/contact.html">Contact</a>`;
+    const links = admin
+        ? [["/","Administration"],["/admin/semester-settings","Semester timetables"],["/editor","Meeting editor"]]
+        : [
+            ...(student ? [["/schedule.html","Schedule"]] : [["/login.html","My classes"],["/portal/enrollment","Rosters"],["/makeups","Makeup sessions"]]),
+            ["/portal/support","Updates and reports"],["/home.html","Home"],["/about.html","About"],["/contact.html","Contact"]
+        ];
+    const navigation = links.map(([href,label]) =>
+        `<a href="${href}"${href===currentPath ? ' aria-current="page"' : ""}>${label}</a>`).join(" ");
     const fields = { title: esc(title), content, csrf: esc(csrf), home, navigation,
         script: schedule ? '<script src="/js/schedule.js" defer></script>' : "" };
     return template.replace(/\{\{(\w+)\}\}/g, (_, key) => fields[key]);
 }
+export function scheduledOn(meeting, date) {
+    return (!meeting.effective_from || meeting.effective_from<=date) && (!meeting.effective_until || date<meeting.effective_until);
+}
 function combineWeek(meetings, changes, monday, sunday) {
     const byOccurrence = new Map(changes.map(change => [`${change.meeting_id}/${change.original_date}`, change]));
-    const byId = new Map(meetings.map(meeting => [meeting.meeting_id, meeting]));
     const rows = [];
     for (const meeting of meetings) {
         const date = shiftDate(monday, meeting.weekday - 1);
+        if (!scheduledOn(meeting,date)) continue;
         const change = byOccurrence.get(`${meeting.meeting_id}/${date}`);
         const row = { ...meeting, date, original_date: date, kind: "regular" };
         if (change?.status === "moved") {
@@ -82,7 +89,8 @@ function combineWeek(meetings, changes, monday, sunday) {
     }
     for (const change of changes) {
         if (change.status !== "moved" || change.new_date < monday || change.new_date > sunday) continue;
-        const meeting = byId.get(change.meeting_id);
+        const meeting = meetings.find(m=>m.meeting_id===change.meeting_id && scheduledOn(m,change.original_date));
+        if (!meeting) continue;
         rows.push({ ...meeting, kind: "moved-to", date: change.new_date, original_date: change.original_date,
             original_start: meeting.start_time, original_end: meeting.end_time,
             start_time: change.start_time, end_time: change.end_time, building: change.building, room: change.room, note: change.note });

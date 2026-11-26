@@ -1,4 +1,6 @@
+import { recurringConflicts } from "./recurring-conflicts.mjs";
 import { saveLocalRecurring } from "./local-meeting-edits.mjs";
+import { checkLocalTeacherAssignment } from "./teacher-assignment.mjs";
 import { createHmac, randomBytes } from 'node:crypto';
 import { hashPassword } from './database.mjs';
 import { createAdminPage, nodeDefaults } from './admin-shell.mjs';
@@ -62,6 +64,10 @@ function page(view, csrf, title, content) {
         route: url(key),
         label,
     }));
+    navItems.push(
+        { route: '/admin/semester-settings', label: 'Semester timetables' },
+        { route: '/editor', label: 'Meeting editor' },
+    );
 
     return createAdminPage({
         title,
@@ -150,22 +156,7 @@ function catalogPage(db, view, key, csrf) {
 }
 
 function conflictsPage(db) {
-    const rows = db.prepare(`
-        SELECT a.weekday, a.start_time AS start_a, a.end_time AS end_a, b.start_time AS start_b, b.end_time AS end_b,
-            oa.id AS oid_a, oa.name AS name_a, ob.id AS oid_b, ob.name AS name_b,
-            CASE WHEN trim(a.building)=trim(b.building) COLLATE NOCASE AND trim(a.room)=trim(b.room) COLLATE NOCASE
-                THEN a.building || ', ' || a.room END AS shared_room,
-            (SELECT group_concat(t.login, ', ') FROM teaching_assignments ta JOIN teaching_assignments tb USING (teacher_id)
-             JOIN accounts t ON t.id=ta.teacher_id WHERE t.archived=0 AND ta.offering_id=a.offering_id AND tb.offering_id=b.offering_id) AS teachers,
-            (SELECT group_concat(s.login, ', ') FROM student_offerings sa JOIN student_offerings sb USING (student_id)
-             JOIN accounts s ON s.id=sa.student_id WHERE s.archived=0 AND sa.offering_id=a.offering_id AND sb.offering_id=b.offering_id) AS students,
-            (SELECT group_concat(s.name, ', ') FROM section_offerings sa JOIN section_offerings sb USING (section_id)
-             JOIN sections s ON s.id=sa.section_id WHERE s.archived=0 AND sa.offering_id=a.offering_id AND sb.offering_id=b.offering_id) AS sections
-        FROM meetings a JOIN meetings b ON b.id>a.id AND a.weekday=b.weekday AND a.start_time<b.end_time AND b.start_time<a.end_time
-        JOIN offerings oa ON oa.id=a.offering_id JOIN offerings ob ON ob.id=b.offering_id
-        WHERE shared_room IS NOT NULL OR teachers IS NOT NULL OR students IS NOT NULL OR sections IS NOT NULL OR oa.id=ob.id
-        ORDER BY a.weekday,a.start_time,b.start_time,a.id,b.id
-    `).all();
+    const rows = db.prepare(recurringConflicts).all();
     if (!rows.length) return '<p>No recurring meeting conflicts.</p>';
     function meeting(row,suffix) {
         return `<a href="${escape(url('offerings',row['oid_'+suffix]))}">${escape(row['name_'+suffix])}</a> ${escape(row['start_'+suffix])}–${escape(row['end_'+suffix])}`;
@@ -218,6 +209,7 @@ function saveLink(db, fields, isTeacher) {
     const column = isTeacher ? 'teacher_id' : 'section_id';
     switch (fields.get('operation')) {
         case 'add':
+            if (isTeacher) checkLocalTeacherAssignment(db,offering.id,owner.id);
             db.prepare(`INSERT INTO ${table}(${column},offering_id) VALUES (?,?) ON CONFLICT DO NOTHING`).run(owner.id,offering.id);
             break;
         case 'remove':

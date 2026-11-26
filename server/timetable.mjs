@@ -1,10 +1,11 @@
 import { datedPlan, recurringFields } from "./meeting-impact.mjs";
 import { localImpact, localReceipts, saveLocalRecurring } from "./local-meeting-edits.mjs";
 import { readFileSync } from "node:fs";
+import { historicalPeriod, nextMeetingDate, meetingOnDate } from "./meeting-period.mjs";
 
 import { studentWeekQuery } from "./student-week.mjs";
 const template = readFileSync(new URL("./views/schedule.html", import.meta.url), "utf8");
-import { campusToday, shiftDate, weekday, mondayOf, combineWeek, schedulePage, layout, intField, requireMeetingDate, listClasses, editForm, changeValues, esc, fail } from "./timetable-view.mjs";
+import { campusToday, shiftDate, weekday, mondayOf, combineWeek, schedulePage, layout, intField, listClasses, editForm, esc, fail } from "./timetable-view.mjs";
 function requireRole(db, account, roles) {
     const active = db.prepare("SELECT role FROM accounts WHERE id=? AND archived=0").get(account.id);
     if (!active || active.role !== account.role || !roles.includes(active.role)) fail(403, "You do not have access to this page.");
@@ -13,8 +14,8 @@ function weeklyRows(db, offeringIds, week) {
     const monday = mondayOf(week);
     const sunday = shiftDate(monday, 6);
     const ids = JSON.stringify(offeringIds);
-    const meetings = db.prepare(`SELECT m.id AS meeting_id,m.offering_id,o.name,m.weekday,m.start_time,m.end_time,m.building,m.room
-        FROM meetings m JOIN offerings o ON o.id=m.offering_id
+    const meetings = db.prepare(`SELECT m.id AS meeting_id,m.offering_id,o.name,m.weekday,m.start_time,m.end_time,m.building,m.room,m.effective_from,m.effective_until
+        FROM meeting_periods m JOIN offerings o ON o.id=m.offering_id
         WHERE m.offering_id IN (SELECT value FROM json_each(?))`).all(ids);
     const changes = db.prepare(`SELECT c.* FROM meeting_changes c JOIN meetings m ON m.id=c.meeting_id
         WHERE m.offering_id IN (SELECT value FROM json_each(?))
@@ -55,10 +56,9 @@ function renderEditor(db, account, query, csrf, { admin = false, message = "" } 
     const path = admin ? "/editor" : "/login.html";
     let editor = "";
     if (query.has("meeting_id")) {
-        const meeting = findMeeting(db, account, query.get("meeting_id"));
-        const today = campusToday();
-        const date = query.get("original_date") ?? shiftDate(today, (meeting.weekday - weekday(today) + 7) % 7);
-        requireMeetingDate(meeting, date);
+        const currentSlot = findMeeting(db, account, query.get("meeting_id"));
+        const date = query.get("original_date") ?? nextMeetingDate(currentSlot);
+        const meeting = meetingOnDate(currentSlot,date,db.prepare(historicalPeriod).get(currentSlot.id,date));
         const current = db.prepare("SELECT * FROM meeting_changes WHERE meeting_id=? AND original_date=?").get(meeting.id, date);
         editor = editForm(meeting, date, current, csrf, path, "/changes",
             `<input type="hidden" name="recurring_version" value="${meeting.version}">`);
@@ -78,14 +78,14 @@ function publishChange(db, account, form) {
             db.exec("COMMIT");
             return preview;
         }
-        const meeting = findMeeting(db, account, form.get("meeting_id"));
+        const currentSlot = findMeeting(db, account, form.get("meeting_id"));
         const date = form.get("original_date");
-        if (form.get("recurring_version") !== String(meeting.version)) {
-            const query = new URLSearchParams({ meeting_id: meeting.id });
-            if (weekday(date) === meeting.weekday) query.set("original_date", date);
+        if (form.get("recurring_version") !== String(currentSlot.version)) {
+            const query = new URLSearchParams({ meeting_id: currentSlot.id });
+            if (weekday(date) === currentSlot.weekday) query.set("original_date", date);
             throw Object.assign(new Error("The recurring meeting changed. Review the current details before publishing."), { status: 409, query });
         }
-        requireMeetingDate(meeting, date);
+        const meeting = meetingOnDate(currentSlot,date,db.prepare(historicalPeriod).get(currentSlot.id,date));
         const submitted = intField(form.get("version"), 0, "Reopen the meeting date to get its current version.");
         const current = db.prepare("SELECT version FROM meeting_changes WHERE meeting_id=? AND original_date=?").get(meeting.id, date);
         if (submitted !== (current?.version ?? 0)) {

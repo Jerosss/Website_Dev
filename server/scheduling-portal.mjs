@@ -11,17 +11,24 @@ const pages = {
 };
 
 export async function semesterSettings(context) {
-    return await handleSemesterAdmin(context) + await historyList(context.db);
+    return await handleSemesterAdmin(context) + await historyList(context.db,null,context.url);
+}
+
+function portalPathname(pathname) {
+    return pathname.replace(/\/+$/, "");
 }
 
 export function isPortalPath(path, admin) {
-    return Object.hasOwn(pages,path) && (path.startsWith("/admin/") === admin);
+    const key = portalPathname(path);
+    return Object.hasOwn(pages,key) && (key.startsWith("/admin/") === admin);
 }
 
 export async function portalPage(template,context) {
+    context.url.pathname = portalPathname(context.url.pathname);
     const [title,handler,roles] = pages[context.url.pathname];
     if (!roles.includes(context.user.role)) fail(403,"You do not have access to this page.");
     const content = await handler(context);
+    if (content.redirect) return content;
     return layout(template,{title,content,csrf:context.csrf,admin:context.user.role==="admin",
-        student:context.user.role==="student"});
+        student:context.user.role==="student",currentPath:context.url.pathname});
 }

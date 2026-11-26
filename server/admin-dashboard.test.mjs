@@ -23,6 +23,15 @@ const csrf = 'current-session';
 const change = (db, action, values) => manageAdmin(db, new URLSearchParams({action, ...values}), csrf);
 const confirm = html => /name="preview" value="([a-f0-9]+)"/.exec(html)[1];
 
+test('the local dashboard links to semester settings and the meeting editor', t => {
+    const {db} = fixture(t);
+    const page = renderAdmin(db,new URLSearchParams(),csrf);
+    const navigation = /<nav class="tabs">([\s\S]*?)<\/nav>/.exec(page)[1];
+    assert.ok(navigation.includes('<a href="/admin/semester-settings">Semester timetables</a>'));
+    assert.ok(navigation.includes('<a href="/editor">Meeting editor</a>'));
+    assert.ok(navigation.includes('<a href="/admin?view=students" aria-current="page">Students</a>'));
+});
+
 test('a second recurring edit cannot overwrite a room saved after the form opened', t => {
     const {db, offering} = fixture(t);
     const {id} = db.prepare('SELECT id FROM meetings WHERE offering_id=?').get(offering);
@@ -115,7 +124,10 @@ test('web account management preserves role boundaries and can reset a password'
 
 test('catalog and assignment forms maintain recurring meetings, defaults and conflict visibility', t => {
     const {db,student,teacher,section,offering,other} = fixture(t);
-    for (const id of [offering,other]) change(db,'assignment',{teacher,offering:id,operation:'add'});
+    change(db,'assignment',{teacher,offering,operation:'add'});
+    assert.throws(()=>change(db,'assignment',{teacher,offering:other,operation:'add'}),{status:409});
+    // Keep the conflict report and removal path usable for preexisting double bookings.
+    db.prepare('INSERT INTO teaching_assignments VALUES(?,?)').run(teacher,other);
     assert.throws(() => change(db,'assignment',{teacher:student,offering,operation:'add'}), {status:404});
     change(db,'section-offerings',{section,offering:other,operation:'add'});
     db.prepare('UPDATE accounts SET section_id=? WHERE id=?').run(section,student);

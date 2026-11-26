@@ -25,13 +25,15 @@ const weeklySql = `WITH RECURSIVE days(day) AS (
         WHEN 'cancelled' THEN 'cancelled' ELSE 'regular' END kind,
         m.start_time,m.end_time,m.building,m.room,c.link,c.note,c.new_date,
         m.start_time original_start,m.end_time original_end
-    FROM days d JOIN meetings m ON m.weekday=1+(CAST(strftime('%w',d.day) AS INTEGER)+6)%7
+    FROM days d JOIN meeting_periods m ON m.weekday=1+(CAST(strftime('%w',d.day) AS INTEGER)+6)%7
+        AND m.effective_from<=d.day AND (m.effective_until IS NULL OR d.day<m.effective_until)
     LEFT JOIN meeting_changes c ON c.meeting_id=m.id AND c.original_date=d.day
     WHERE c.status IS NULL OR c.status!='moved' OR c.new_date!=d.day
     UNION ALL
     SELECT m.id,m.offering_id,d.day,c.original_date,'moved-to',c.start_time,c.end_time,c.building,c.room,
         NULL,c.note,d.day,m.start_time,m.end_time
-    FROM days d JOIN meeting_changes c ON c.status='moved' AND c.new_date=d.day JOIN meetings m ON m.id=c.meeting_id
+    FROM days d JOIN meeting_changes c ON c.status='moved' AND c.new_date=d.day JOIN meeting_periods m ON m.id=c.meeting_id
+        AND m.effective_from<=c.original_date AND (m.effective_until IS NULL OR c.original_date<m.effective_until)
     UNION ALL
     SELECT k.id,k.offering_id,d.day,d.day,'makeup',k.start_time,k.end_time,k.building,k.room,NULL,k.note,NULL,NULL,NULL
     FROM days d JOIN makeup_meetings k ON k.date=d.day

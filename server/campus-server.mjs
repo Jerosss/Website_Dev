@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { openDatabase, setAccount, verifyAccount, defaultDatabasePath } from "./database.mjs";
 import { publishChange, renderEditor, renderSchedule } from "./timetable.mjs";
@@ -60,6 +60,25 @@ async function readForm(req) {
     return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
 }
 
+async function serveAsset(req, res, path, admin) {
+    const file = await open(new URL(path.slice(1), siteRoot));
+    try {
+        const { size, mtimeNs } = await file.stat({ bigint:true });
+        const tag = `"${size.toString(16)}-${mtimeNs.toString(16)}"`;
+        const extension = path.split(".").pop();
+        const cache = admin ? "private, no-cache" : extension === "html" ? "public, no-cache" : "public, max-age=300";
+        const headers = { "Content-Type":types[extension], "Cache-Control":cache, ETag:"W/"+tag };
+        const validators = (req.headers["if-none-match"] || "").split(",");
+        if (validators.some(value => value.trim() === "*" || value.trim().replace(/^W\//,"") === tag)) {
+            return res.writeHead(304,headers).end();
+        }
+        const body = req.method === "HEAD" ? undefined : await file.readFile();
+        res.writeHead(200,{...headers,"Content-Length":String(body?.length ?? size)}).end(body);
+    } finally {
+        await file.close();
+    }
+}
+
 function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600, ownsDb = false }) {
     const admin = Boolean(adminOrigin);
     const sessions = new Map();
@@ -100,8 +119,7 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
 
         if (req.method === "GET" || req.method === "HEAD") {
             if ((admin ? adminFiles : publicFiles).has(path)) {
-                const body = await readFile(new URL(path.slice(1), siteRoot));
-                return res.writeHead(200, { "Content-Type": types[path.split(".").pop()] }).end(body);
+                return serveAsset(req,res,path,admin);
             }
             const active = activeSession();
             if (isPortalPath(path,admin)) {
@@ -140,6 +158,11 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
             return text(res, 403, "Please use the form on this site.");
         }
         if (path === "/logout") {
+            const active = activeSession();
+            if (active) {
+                const form = await readForm(req);
+                if (form.get("csrf") !== active.csrf) return text(res,403,"Reopen the form.");
+            }
             sessions.delete(token);
             res.setHeader("Set-Cookie", `${cookieName}=; Max-Age=0; ${flags}`);
             return redirect(res, "/login.html");
@@ -174,7 +197,8 @@ function service({ db, adminOrigin, secureCookies = false, sessionSeconds = 3600
         if (!active) return redirect(res, "/login.html");
         if (isPortalPath(path,admin)) {
             if (form.get("csrf") !== active.csrf) return text(res,403,"Reopen the form.");
-            return html(res,await portalPage(portalTemplate,{db:localDb(db),url,user:active.account,csrf:active.csrf,form}));
+            const result = await portalPage(portalTemplate,{db:localDb(db),url,user:active.account,csrf:active.csrf,form});
+            return result.redirect ? redirect(res,result.redirect) : html(res,result);
         }
         if (active.account.role === "student" || form.get("csrf") !== active.csrf) {
             return text(res, 403, "You do not have permission to save this change.");

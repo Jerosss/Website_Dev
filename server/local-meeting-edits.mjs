@@ -32,8 +32,8 @@ export function saveLocalRecurring(db,fields,actor,path,legacy = false) {
     }
     const {preview,rows} = localImpact(db,plan,fields,path);
     if (preview) return preview;
-    const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room];
-    if (id) db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,version=version+1 WHERE id=?").run(...values,id);
-    else db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,offering_id) VALUES(?,?,?,?,?,?)").run(...values,offering.id);
+    const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room,plan.date];
+    if (id) db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,effective_from=?,version=version+1 WHERE id=?").run(...values,id);
+    else db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,effective_from,offering_id) VALUES(?,?,?,?,?,?,?)").run(...values,offering.id);
     localReceipts(db,plan,actor?.login ?? actor?.id ?? "Administrator",rows);
 }

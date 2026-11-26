@@ -1,12 +1,12 @@
 import { editMeeting } from "./meeting-edits.mjs";
 import { recurringFields } from "../server/meeting-impact.mjs";
+import { historicalPeriod, nextMeetingDate, meetingOnDate } from "../server/meeting-period.mjs";
 import { studentWeek } from "../server/student-week.mjs";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import loginTemplate from "../login.html";
 import scheduleTemplate from "../server/views/schedule.html";
-import { campusToday, mondayOf, shiftDate, weekday, combineWeek, schedulePage, layout,
-    requireMeetingDate, listClasses, editForm, changeValues, intField, fail } from "../server/timetable-view.mjs";
+import { campusToday, mondayOf, schedulePage, layout, listClasses, editForm, fail } from "../server/timetable-view.mjs";
 
 import { isPortalPath, portalPage } from "../server/scheduling-portal.mjs";
 const cookie = "__Host-scl_session";
@@ -37,11 +37,10 @@ async function teacherPage(db, account, query) {
     ]);
     let editor = "";
     if (query.has("meeting_id")) {
-        const meeting = meetings.results.find(m => String(m.id) === query.get("meeting_id"));
-        if (!meeting) fail(404,"Meeting unavailable.");
-        const today = campusToday();
-        const date = query.get("original_date") ?? shiftDate(today,(meeting.weekday-weekday(today)+7)%7);
-        requireMeetingDate(meeting,date);
+        const currentSlot = meetings.results.find(m => String(m.id) === query.get("meeting_id"));
+        if (!currentSlot) fail(404,"Meeting unavailable.");
+        const date = query.get("original_date") ?? nextMeetingDate(currentSlot);
+        const meeting = meetingOnDate(currentSlot,date,await db.prepare(historicalPeriod).bind(currentSlot.id,date).first());
         const current = await db.prepare("SELECT * FROM meeting_changes WHERE meeting_id=? AND original_date=?").bind(meeting.id,date).first();
         editor = editForm(meeting,date,current,account.csrf,"/login.html","/changes",
             '<input type="hidden" name="recurring_version" value="'+meeting.version+'">');
@@ -95,7 +94,10 @@ async function route(req, env) {
     if (req.method!=="POST") fail(405,"Method unavailable.");
     const form = await req.formData();
     if (form.get("csrf")!==account.csrf) fail(403,"Reopen the form.");
-    if (isPortalPath(path,false)) return html(await portal(new URLSearchParams(form)));
+    if (isPortalPath(path,false)) {
+        const result = await portal(new URLSearchParams(form));
+        return result.redirect ? go(result.redirect) : html(result);
+    }
     if (path==="/logout") {
         await db.prepare("DELETE FROM campus_sessions WHERE token_hash=?").bind(digest(raw)).run();
         return go("/login.html",cookie+"=; Max-Age=0; "+flags);

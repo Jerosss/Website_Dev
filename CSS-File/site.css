@@ -139,7 +139,7 @@ form .button { justify-self: start; }
     border: 0;
     border-radius: .35rem;
     background: var(--green);
-    color: white;
+    color: var(--card);
     min-height: 2.8rem;
     padding: .7rem 1.25rem;
     font: inherit;

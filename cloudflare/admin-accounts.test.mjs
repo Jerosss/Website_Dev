@@ -24,7 +24,7 @@ test("staff create campus accounts, assign teachers and change section defaults"
     await assert.rejects(act("account",{id:actor.accountId,login:"hijack",role:"teacher"}),{status:404});
     const teacher = verifyAccount(sqlite,"teacher","Campus password").id;
     await act("assignment",{teacher,offering:2,operation:"add"});
-    assert.match(await accountsPage(db,actor,new URLSearchParams({view:"teachers",id:teacher})),/Mathematics · #2<input/);
+    assert.match(await accountsPage(db,actor,new URLSearchParams({view:"teachers",id:teacher})),/Mathematics · Section A · Existing timetable \(#2\)<input/);
     await act("assignment",{teacher,offering:2,operation:"remove"});
     assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM teaching_assignments").get().n,0);
     await act("section",{name:"North"});
@@ -34,6 +34,33 @@ test("staff create campus accounts, assign teachers and change section defaults"
     sqlite.exec("UPDATE admin_identities SET state='revoked'");
     await assert.rejects(act("section-offerings",{section,offering:1,operation:"remove"}),{status:403});
     assert.equal(sqlite.prepare("SELECT offering_id FROM section_offerings WHERE section_id=?").get(section).offering_id,1);
+});
+
+test("adding a teacher through accounts rejects a conflict with an existing makeup",async t=>{
+    const {sqlite,act}=fixture(t);
+    sqlite.exec(`INSERT INTO accounts(id,login,password_hash,role) VALUES(20,'Teacher','x','teacher');
+        INSERT INTO teaching_assignments VALUES(20,2);
+        INSERT INTO makeup_meetings(offering_id,date,start_time,end_time,building,room)
+        VALUES(1,'2030-01-08','10:00','11:00','West','1');`);
+    await assert.rejects(act("assignment",{teacher:20,offering:1,operation:"add"}),{status:409});
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM teaching_assignments WHERE teacher_id=20").get().n,1);
+});
+
+test("account assignments, adjustments and previews distinguish same-named offerings",async t => {
+    const {db,sqlite,actor,act} = fixture(t);
+    sqlite.exec(`INSERT INTO semesters(id,name,start_date,end_date) VALUES(1,'Spring','2027-01-01','2027-05-31');
+        INSERT INTO sections(id,name) VALUES(2,'Section B');
+        INSERT INTO offerings(id,name,semester_id) VALUES(6,'Biology',1);
+        INSERT INTO section_offerings VALUES(2,6);
+        INSERT INTO accounts(id,login,role,password_hash) VALUES(10,'student','student','x'),(11,'teacher','teacher','x');
+        INSERT INTO teaching_assignments VALUES(11,6)`);
+    const labels = ["Biology · Section A · Existing timetable (#1)", "Biology · Section B · Spring (#6)"];
+    for (const [view,id] of [["students",10],["teachers",11],["sections",1]]) {
+        const html = await accountsPage(db,actor,new URLSearchParams({view,id}));
+        for (const label of labels) assert.ok(html.includes(label),view);
+    }
+    const preview = await act("preview-enrollment",{student:10,section:1,mode_6:"include"});
+    for (const label of labels) assert.ok(preview.includes(label),"enrollment preview");
 });
 
 test("single-use previews bind home section and enrollment overrides to the staff identity",async t => {

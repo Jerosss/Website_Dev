@@ -1,6 +1,8 @@
 ﻿import { datedPlan, recurringPlan, meetingImpact, previewMeeting, impactWrites, conflictText, offeringDetails } from "../server/meeting-impact.mjs";
 import { intField, fail } from "../server/timetable-view.mjs";
+import { historicalPeriod, meetingOnDate } from "../server/meeting-period.mjs";
 import { guardAdminWrite } from "./admin-access.mjs";
+import { offeringCatalog, describeOffering } from "../server/offering-catalog.mjs";
 
 function assertState(db, condition, args = []) {
     // On failure SQLite aborts the entire D1 batch. No receipts can outlive a failed edit.
@@ -22,17 +24,19 @@ export async function editMeeting(db,actor,fields,path,{recurring = false, admin
         const offering = await db.prepare(offeringDetails).bind(offeringId).first();
         if (!offering) fail(404,"Offering unavailable.");
         plan = recurringPlan(fields,offering,meetingId);
-        const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room];
+        const values = [plan.weekday,plan.start,plan.end,plan.building,plan.room,plan.date];
         if (meeting) {
             if (meeting.version!==intField(fields.get("version"),1,"Reopen the meeting.")) fail(409,"The recurring meeting changed. Reopen the editor.");
             if (meeting.weekday!==plan.weekday && await db.prepare("SELECT 1 FROM meeting_changes WHERE meeting_id=? AND status<>'normal' LIMIT 1").bind(meetingId).first())
                 fail(409,"Restore active dated changes before switching its weekday.");
-            mutation = db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,version=version+1 WHERE id=? AND version=?")
+            mutation = db.prepare("UPDATE meetings SET weekday=?,start_time=?,end_time=?,building=?,room=?,effective_from=?,version=version+1 WHERE id=? AND version=?")
                 .bind(...values,meetingId,meeting.version);
-        } else mutation = db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,offering_id) VALUES(?,?,?,?,?,?)").bind(...values,offeringId);
+        } else mutation = db.prepare("INSERT INTO meetings(weekday,start_time,end_time,building,room,effective_from,offering_id) VALUES(?,?,?,?,?,?,?)").bind(...values,offeringId);
     } else {
         if (meeting.version!==intField(fields.get("recurring_version"),1,"Reopen the meeting.")) fail(409,"The recurring meeting changed. Reopen the editor.");
-        const proposal = datedPlan(fields,meeting);
+        const original = fields.get("original_date");
+        const slot = meetingOnDate(meeting,original,await db.prepare(historicalPeriod).bind(meeting.id,original).first());
+        const proposal = datedPlan(fields,slot);
         plan = proposal.plan;
         const v = proposal.value;
         const version = intField(fields.get("version"),0,"Reopen the meeting.");
@@ -46,7 +50,12 @@ export async function editMeeting(db,actor,fields,path,{recurring = false, admin
     }
     const impact = meetingImpact(plan);
     const {results} = await db.prepare(impact.sql).bind(...impact.args).all();
-    if (fields.get("preview")==="1") return previewMeeting(plan,results,fields,path);
+    if (fields.get("preview")==="1") {
+        if (!admin) return previewMeeting(plan,results,fields,path);
+        const offering = await db.prepare(offeringCatalog+" WHERE o.id=?").bind(offeringId).first();
+        if (!offering) fail(404,"Offering unavailable.");
+        return previewMeeting(plan,results,fields,path,describeOffering(offering));
+    }
     const conflicts = conflictText(results);
     if (conflicts) fail(409,conflicts);
     const receipts = impactWrites(plan,actor.email ?? actor.login ?? actorId,results);

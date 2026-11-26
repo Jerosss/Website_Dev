@@ -1,7 +1,9 @@
 ﻿import { randomBytes, scryptSync } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { esc, fail } from "../server/timetable-view.mjs";
+import { campusToday, esc, fail } from "../server/timetable-view.mjs";
+import { teacherConflicts, teacherConflictMessage } from "../server/teacher-assignment.mjs";
 import { guardAdminWrite } from "./admin-access.mjs";
+import { offeringCatalog, describeOffering } from "../server/offering-catalog.mjs";
 
 const days = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const modes = [["inherit","Follow home section"],["include","Include individually"],["exclude","Exclude individually"]];
@@ -9,7 +11,6 @@ const hidden = (name, value) => `<input type="hidden" name="${esc(name)}" value=
 const select = (label, name, choices, selected) => `<label>${esc(label)}<select name="${esc(name)}">` +
     choices.map(([value,text]) => `<option value="${esc(value)}"${String(value) === String(selected ?? "") ? " selected" : ""}>${esc(text)}</option>`).join("") + "</select></label>";
 const form = (actor, action, content, button) => `<form method="post" action="/accounts">${hidden("csrf",actor.csrf)}${hidden("action",action)}${content}<button>${esc(button)}</button></form>`;
-const offeringLabel = row => `${row.name} · #${row.id}`;
 function id(value) {
     if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) fail(400,"Choose a valid record.");
     return Number(value);
@@ -32,7 +33,7 @@ export async function accountsPage(db, actor, query) {
         sectionsView ? db.prepare("SELECT id,name FROM sections WHERE archived=? ORDER BY name").bind(archived) :
             db.prepare("SELECT id,login AS name,section_id FROM accounts WHERE role=? AND archived=? ORDER BY login").bind(role,archived),
         db.prepare("SELECT id,name FROM sections WHERE archived=0 ORDER BY name"),
-        db.prepare("SELECT id,name FROM offerings ORDER BY name COLLATE NOCASE,id")
+        db.prepare(offeringCatalog+" ORDER BY o.name COLLATE NOCASE,o.id")
     ]);
     const target = list.results.find(r => r.id === key);
     if (key && !target) fail(404,"The selected record is unavailable.");
@@ -54,15 +55,15 @@ export async function accountsPage(db, actor, query) {
         const previous = new Map(results.map(r => [r.offering_id,r.mode]));
         details = "<h2>Enrollment</h2>" + form(actor,"preview-enrollment",hidden("student",key) +
             select("Home section","section",[["","No home section"],...sections.results.map(r => [r.id,r.name])],target.section_id) +
-            "<fieldset><legend>Individual adjustments</legend>" + offerings.results.map(r => select(offeringLabel(r),"mode_" + r.id,modes,previous.get(r.id) || "inherit")).join("") + "</fieldset>","Preview timetable");
+            "<fieldset><legend>Individual adjustments</legend>" + offerings.results.map(r => select(describeOffering(r),"mode_" + r.id,modes,previous.get(r.id) || "inherit")).join("") + "</fieldset>","Preview timetable");
     } else if (key) {
         const {results} = await db.prepare(sectionsView ? "SELECT offering_id FROM section_offerings WHERE section_id=?" :
             "SELECT offering_id FROM teaching_assignments WHERE teacher_id=?").bind(key).all();
         const assigned = new Set(results.map(r => r.offering_id));
         const action = sectionsView ? "section-offerings" : "assignment";
-        const choices = offerings.results.filter(r => !assigned.has(r.id)).map(r => [r.id,offeringLabel(r)]);
+        const choices = offerings.results.filter(r => !assigned.has(r.id)).map(r => [r.id,describeOffering(r)]);
         details = `<h2>${sectionsView ? "Default classes" : "Teaching assignments"}</h2>` +
-            offerings.results.filter(r => assigned.has(r.id)).map(r => form(actor,action,esc(offeringLabel(r)) + hidden(kind,key) +
+            offerings.results.filter(r => assigned.has(r.id)).map(r => form(actor,action,esc(describeOffering(r)) + hidden(kind,key) +
                 hidden("offering",r.id) + hidden("operation","remove"),"Remove")).join("") +
             (choices.length ? form(actor,action,hidden(kind,key) + hidden("operation","add") + select("Offering","offering",choices,choices[0][0]),"Add offering") : "");
     }
@@ -83,7 +84,8 @@ const snapshotSql = `
         'section',(SELECT name FROM sections WHERE id=?2),
         'adjustments',(SELECT json_group_array(json_array(offering_id,mode) ORDER BY offering_id) FROM enrollment_adjustments WHERE student_id=?1),
         'defaults',(SELECT json_group_array(offering_id ORDER BY offering_id) FROM section_offerings WHERE section_id=?2),
-        'classes',(SELECT json_group_array(json_array(id,name) ORDER BY id) FROM offerings WHERE id IN included),
+        'classes',(SELECT json_group_array(json_object('id',id,'name',name,'sections',sections,'term_name',term_name) ORDER BY id)
+            FROM (${offeringCatalog}) WHERE id IN included),
         'meetings',(SELECT json_group_array(json_array(m.offering_id,o.name,m.weekday,m.start_time,m.end_time,m.building,m.room)
             ORDER BY m.weekday,m.start_time,m.id) FROM meetings m JOIN offerings o ON o.id=m.offering_id WHERE m.offering_id IN included)
     ) AS snapshot FROM accounts a WHERE a.id=?1 AND a.role='student' AND a.archived=0
@@ -108,12 +110,13 @@ async function previewEnrollment(db, actor, fields) {
     const row = results[2].results[0];
     if (!row) fail(404,"The proposed student, section or class is unavailable.");
     const plan = JSON.parse(row.snapshot);
+    const labels = new Map(plan.classes.map(o => [o.id,describeOffering(o)]));
     const scheduled = new Set(plan.meetings.map(([offering]) => offering));
-    const rows = plan.meetings.map(([offering,name,day,start,end,building,room],i) => {
+    const rows = plan.meetings.map(([offering,,day,start,end,building,room],i) => {
         const overlap = plan.meetings.some((m,j) => j !== i && m[2] === day && m[3] < end && start < m[4]);
-        return `<li>${esc(name)} · #${offering} · ${days[day]} ${esc(start)}–${esc(end)} · ${esc(building)}, ${esc(room)}${overlap ? " (Time overlap)" : ""}</li>`;
+        return `<li>${esc(labels.get(offering))} · ${days[day]} ${esc(start)}–${esc(end)} · ${esc(building)}, ${esc(room)}${overlap ? " (Time overlap)" : ""}</li>`;
     }).join("");
-    const pending = plan.classes.filter(([key]) => !scheduled.has(key)).map(([key,name]) => `<li>${esc(name)} · #${key} · Awaiting meeting times</li>`).join("");
+    const pending = plan.classes.filter(o => !scheduled.has(o.id)).map(o => `<li>${esc(labels.get(o.id))} · Awaiting meeting times</li>`).join("");
     return `<section class="panel"><h2>Timetable preview for ${esc(plan.student)}</h2><p>Home section · ${esc(plan.section || "No home section")}</p>${!rows ? "<p>No recurring meetings.</p>" : ""}<ul>${rows}${pending}</ul>${form(actor,"save-enrollment",hidden("preview",token),"Save enrollment")}<a href="/accounts?view=students&amp;id=${student}">Return to student</a></section>`;
 }
 
@@ -182,6 +185,16 @@ export async function accountsAction(db, actor, fields) {
             if (!["add","remove"].includes(operation)) fail(400,"Choose an assignment operation.");
             const source = teacher ? "accounts WHERE role='teacher'" : "sections WHERE 1=1";
             const activeOwner = `SELECT id FROM ${source} AND archived=0 AND id=?`;
+            if (teacher && operation === "add") {
+                const args = [offering,owner,campusToday()];
+                const [,conflicts,write] = await db.batch([guardAdminWrite(db,actor),
+                    db.prepare(teacherConflicts+' LIMIT 1').bind(...args),
+                    db.prepare(`INSERT INTO teaching_assignments(teacher_id,offering_id) SELECT id,? FROM (${activeOwner})
+                        WHERE NOT EXISTS (${teacherConflicts})`).bind(offering,owner,...args)]);
+                if (conflicts.results.length) fail(409,teacherConflictMessage(conflicts.results[0]));
+                if (!write.meta.changes) fail(404,"The selected record is unavailable.");
+                return null;
+            }
             stmt = operation === "add" ? db.prepare(`INSERT INTO ${table}(${column},offering_id) SELECT id,? FROM (${activeOwner})`).bind(offering,owner) :
                 db.prepare(`DELETE FROM ${table} WHERE offering_id=? AND ${column} IN (${activeOwner})`).bind(offering,owner);
         } else fail(400,"Unknown account action.");

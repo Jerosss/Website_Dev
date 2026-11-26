@@ -1,5 +1,5 @@
 ﻿import { randomUUID } from "node:crypto";
-import { campusToday, weekday, shiftDate, mondayOf, esc, fail, intField } from "./timetable-view.mjs";
+import { campusToday, weekday, shiftDate, mondayOf, esc, fail, intField, scheduledOn } from "./timetable-view.mjs";
 import { effectiveEnrollment } from "./student-week.mjs";
 
 const path = "/portal/enrollment";
@@ -59,7 +59,7 @@ async function snapshot(db, teacher, studentId) {
             (SELECT GROUP_CONCAT(a.login,', ') FROM accounts a JOIN teaching_assignments t ON t.teacher_id=a.id WHERE t.offering_id=o.id AND a.archived=0) teachers,
             (SELECT COUNT(*) FROM student_offerings e JOIN accounts a ON a.id=e.student_id WHERE e.offering_id=o.id AND a.archived=0) enrolled
             FROM offerings o JOIN relevant r ON r.id=o.id ORDER BY o.name,o.id`),
-        scoped("SELECT m.* FROM meetings m JOIN relevant r ON r.id=m.offering_id ORDER BY m.weekday,m.start_time"),
+        scoped("SELECT m.* FROM meeting_periods m JOIN relevant r ON r.id=m.offering_id ORDER BY m.weekday,m.start_time"),
         scoped("SELECT c.* FROM meeting_changes c JOIN meetings m ON m.id=c.meeting_id JOIN relevant r ON r.id=m.offering_id"),
         scoped("SELECT m.* FROM makeup_meetings m JOIN relevant r ON r.id=m.offering_id"),
         scoped(`SELECT sw.*,EXISTS(SELECT 1 FROM student_offerings WHERE student_id=sw.student_id AND offering_id=sw.from_offering_id) source_member,
@@ -95,23 +95,24 @@ function occurrences(data, offering, date) {
     const closed = data.closures.has(date);
     for (const m of data.meetings.filter(m=>m.offering_id === offering.id)) {
         const changes = data.changes.filter(c => c.meeting_id === m.id);
-        if (m.weekday === weekday(date) && !closed) {
+        if (scheduledOn(m,date) && m.weekday === weekday(date) && !closed) {
             const c = changes.find(c=>c.original_date === date);
             if (!c || c.status === "normal" || c.status === "online") rows.push({...m, mode:c?.status === "online" ? "Online" : ""});
         }
-        for (const c of changes.filter(c=>c.status === "moved" && c.new_date === date && !closed)) rows.push(c);
+        for (const c of changes.filter(c=>c.status === "moved" && c.new_date === date && !closed && scheduledOn(m,c.original_date))) rows.push(c);
     }
     return [...rows, ...data.makeups.filter(m=>m.offering_id === offering.id && m.date === date)];
 }
 function label(o) { return `${o.name} · ${o.sections || "Individual offering"}`; }
-function slots(data, o) {
-    return data.meetings.filter(m=>m.offering_id===o.id).map(m=>`${days[m.weekday]} ${m.start_time}–${m.end_time}`).join(", ") || "No recurring meetings";
+function slots(data, o, date) {
+    return data.meetings.filter(m=>m.offering_id===o.id && scheduledOn(m,date)).map(m=>`${days[m.weekday]} ${m.start_time}–${m.end_time}`).join(", ") || "No recurring meetings";
 }
 function datesToCheck(data, start, end) {
     // Between boundaries, attendance and weekly meetings repeat. Check one full week
     // per interval, isolating every dated exception, so long switches stay bounded.
     const bounds = new Set([start]);
     const add = value => { if (value && value >= start && value <= end) bounds.add(value); };
+    for (const meeting of data.meetings) add(meeting.effective_from);
     for (const row of [...data.terms, ...data.switches]) {
         add(row.start_date); add(shiftDate(row.end_date,1));
     }
@@ -210,7 +211,7 @@ async function confirm(db, user, token) {
     const message = `${data.student.login} will attend ${label(dest)} in place of ${label(source)} from ${preview.start_date} through ${preview.end_date}.`;
     try {
         await db.batch([
-            stmt(db,`INSERT INTO admin_preview_assertion SELECT EXISTS(SELECT 1 FROM switch_previews p
+            stmt(db,`INSERT INTO semester_edit_checks(valid) SELECT EXISTS(SELECT 1 FROM switch_previews p
                 JOIN scheduling_revision r ON r.id=1 AND r.version=p.revision
                 JOIN accounts student ON student.id=p.student_id AND student.role='student' AND student.archived=0
                 JOIN section_advisers sa ON sa.section_id=student.section_id AND sa.teacher_id=p.adviser_id
@@ -224,7 +225,9 @@ async function confirm(db, user, token) {
             stmt(db,"DELETE FROM switch_previews WHERE token=?",token)
         ]);
     } catch (error) {
-        if (String(error.message).includes("admin_enrollment_preview_stale")) fail(409,"The timetable changed. Review a fresh preview.");
+        if ([error.message,error.cause?.message].some(message => message?.includes("Semester settings changed"))) {
+            fail(409,"The timetable changed. Review a fresh preview.");
+        }
         throw error;
     }
     return `<p role="status">${esc(message)}</p><a href="${href({student:data.student.id,date:preview.start_date})}">View student timetable</a>`;
@@ -274,7 +277,7 @@ export async function handleEnrollment({db,user,url,form,csrf}) {
         const {start,end} = switchWindow(data,params,source);
         results = `<h3>Other sections for ${esc(source.name)}</h3>`+list(alternatives(data,source).map(dest=>{
             const {seats,problems} = evaluate(data,source,dest,start,end);
-            return `<strong>${esc(label(dest))}</strong> · ${esc(dest.teachers || "Unassigned teacher")} · ${esc(slots(data,dest))}
+            return `<strong>${esc(label(dest))}</strong> · ${esc(dest.teachers || "Unassigned teacher")} · ${esc(slots(data,dest,start))}
                 · ${seats==null ? "Unlimited seats" : Math.max(0,seats)+" seats available"}
                 ${problems.length ? "<p>"+problems.map(esc).join(" ")+"</p>" :
                     `<form action="${path}" method="post">${fieldId}${hidden("from",source.id)}${hidden("to",dest.id)}${hidden("start",start)}${hidden("end",end)}${hidden("csrf",csrf)}${hidden("action","preview")}<button>Preview switch</button></form>`}`;
@@ -282,7 +285,7 @@ export async function handleEnrollment({db,user,url,form,csrf}) {
     }
     return `<a href="${path}">All rosters</a><h2>${esc(data.student.login)} · ${esc(data.student.section)}</h2>
         <form method="get">${fieldId}<label>Week containing <input type="date" name="date" value="${date}" required></label><button>View week</button></form>
-        <h3>Section timetable</h3>${list(data.offerings.filter(o=>data.defaults.has(o.id) && published(data,o,date)).map(o=>esc(label(o)+" · "+slots(data,o))))}
+        <h3>Section timetable</h3>${list(data.offerings.filter(o=>data.defaults.has(o.id) && published(data,o,date)).map(o=>esc(label(o)+" · "+slots(data,o,date))))}
         <h3>Individual changes</h3>${list([...data.adjustments.map(a=>esc(a.mode+" · "+name(a.offering_id))),...studentSwitches.map(s=>esc(`${name(s.from_offering_id)} → ${name(s.to_offering_id)} · ${s.start_date} through ${s.end_date}`))])}
         <h3>Student timetable</h3>${week(data,date)}
         <h3>Find another section</h3><form method="get">${fieldId}<label>Subject <select name="from" required>${sources.map(o=>`<option value="${o.id}" ${o.id===source?.id?"selected":""}>${esc(label(o))}</option>`).join("")}</select></label>

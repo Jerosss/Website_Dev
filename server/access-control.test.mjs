@@ -76,4 +76,11 @@ test("student, teacher and admin sessions use their own permissions", async (t) 
     assert.doesNotMatch(await week(), /https:\/\/example.org\/biology/);
     assert.equal((await admin("/admin", { headers: { Cookie: cookie(operator) } })).status, 403);
     assert.equal((await admin("/admin", { headers: { Cookie: cookie(operator), "Tailscale-User-Login": "wrong@example.test" } })).status, 403);
+    const dashboard = await (await admin("/admin", { headers: adminHeaders })).text();
+    const logoutToken = dashboard.match(/<form action="\/logout" method="post"><input type="hidden" name="csrf" value="([^"]+)"/)[1];
+    const logout = fields => admin("/logout", { method:"POST", headers:adminHeaders, body:new URLSearchParams(fields) });
+    assert.equal((await logout({csrf})).status,403);
+    assert.equal((await admin("/admin", {headers:adminHeaders})).status,200);
+    assert.equal((await logout({csrf:logoutToken})).status,303);
+    assert.equal((await admin("/admin", {headers:adminHeaders})).headers.get("location"),"/login.html");
 });

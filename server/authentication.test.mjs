@@ -44,10 +44,21 @@ test("Schedule requires a current student session", async (t) => {
     const headers = { Cookie: setCookie.split(";")[0] };
     const schedule = await request("/schedule.html", { headers });
     assert.equal(schedule.status, 200);
-    assert.match(await schedule.text(), /id="meetings"/);
+    const schedulePage = await schedule.text();
+    assert.match(schedulePage, /id="meetings"/);
+    const logoutToken = schedulePage.match(/<form[^>]*action="\/logout"[^>]*>\s*<input type="hidden" name="csrf" value="([^"]+)"/)[1];
     assert.equal(schedule.headers.get("cache-control"), "no-store");
 
-    checkLoginPrompt(await request("/logout", { method: "POST", headers }));
+    const logout = fields => request("/logout", { method: "POST", headers, body: new URLSearchParams(fields) });
+    for (const fields of [{},{csrf:"expired-form-token"}]) {
+        const rejected = await logout(fields);
+        assert.equal(rejected.status,403);
+        assert.equal(rejected.headers.get("set-cookie"),null);
+    }
+    assert.equal((await request("/schedule.html", { headers })).status,200);
+    const signedOut = await logout({csrf:logoutToken});
+    checkLoginPrompt(signedOut);
+    assert.match(signedOut.headers.get("set-cookie"),/Max-Age=0/);
     checkLoginPrompt(await request("/schedule.html", { headers }));
 
     const secondCookie = (await login(password)).headers.get("set-cookie").split(";")[0];

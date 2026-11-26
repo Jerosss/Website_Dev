@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -46,6 +46,32 @@ test("initialization rolls back every new table on schema conflict", t => {
             .map(row => row.name), ["meetings"]);
         assert.equal(raw.prepare("PRAGMA user_version").get().user_version, 0);
     } finally { raw.close(); }
+});
+
+test("upgrading a version 6 installation preserves its existing timetable", t => {
+    const path = join(temporaryDirectory(t), "campus.db");
+    const previous = new DatabaseSync(path);
+    try {
+        for (const file of ["./campus-schema.sql", "../cloudflare/0004_meeting_versions.sql"]) {
+            previous.exec(readFileSync(new URL(file, import.meta.url), "utf8"));
+        }
+        previous.exec(`ALTER TABLE accounts ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE accounts ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE sections ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`);
+        for (const file of ["0007_semesters.sql", "0008_switches.sql", "0009_schedule_support.sql"]) {
+            previous.exec(readFileSync(new URL("../cloudflare/" + file, import.meta.url), "utf8"));
+        }
+        previous.exec("UPDATE meetings SET room='Former lab',version=3 WHERE id=1; PRAGMA user_version=6");
+    } finally { previous.close(); }
+
+    const db = openDatabase(path);
+    try {
+        assert.equal(db.prepare("PRAGMA user_version").get().user_version, 8);
+        assert.deepEqual({ ...db.prepare("SELECT effective_from, room FROM meeting_periods WHERE id=1").get() },
+            { effective_from:"0001-01-01", room:"Former lab" });
+        assert.equal(db.prepare("SELECT version FROM meetings WHERE id=1").get().version, 3);
+        assert.equal(db.prepare("SELECT COUNT(*) AS n FROM meeting_history").get().n, 0);
+    } finally { db.close(); }
 });
 
 test("credentials use independent salts and resets preserve account permissions", t => {
@@ -103,6 +129,13 @@ test("operator CLI initializes, provisions, assigns, and resets without printing
     try {
         const teacher = verifyAccount(db, "lee", "test-password-3");
         assert.equal(db.prepare("SELECT offering_id FROM teaching_assignments WHERE teacher_id=?").get(teacher.id).offering_id, 1);
+        db.exec("UPDATE meetings SET weekday=1,start_time='08:00',end_time='09:00' WHERE offering_id=2");
+        const conflict=spawnSync(process.execPath,[setup,"assign","Lee","2"],{
+            encoding:"utf8",env:{...process.env,SCL_DB_PATH:path}
+        });
+        assert.equal(conflict.status,1);
+        assert.match(conflict.stderr,/Teacher conflict with Biology/);
+        assert.equal(db.prepare("SELECT count(*) n FROM teaching_assignments WHERE teacher_id=?").get(teacher.id).n,1);
         assert.equal(verifyAccount(db, "owner", "test-password-1").tailscale_login, "ops@example.org");
     } finally { db.close(); }
 });

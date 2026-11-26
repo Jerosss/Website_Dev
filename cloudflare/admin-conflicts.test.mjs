@@ -6,6 +6,7 @@ import { createTestD1 } from "./testing/d1-test-database.mjs";
 import { bootstrapSql } from "./provision-admin-owner.mjs";
 import { createAdminWorker } from "./admin-router.mjs";
 import { conflictsPage } from "./admin-conflicts.mjs";
+import { renderAdmin } from "../server/admin-dashboard.mjs";
 
 registerHooks({ load(url, context, next) {
     if (!url.endsWith(".html")) return next(url, context);
@@ -45,6 +46,16 @@ test("admin sees a shared-room conflict between two offerings", async t => {
     assert.match(page,/overlaps/);
     assert.match(page,/Science Hall, Room 204/);
     assert.doesNotMatch(page,/No recurring meeting conflicts/);
+});
+
+test("conflict links identify and open each same-named offering's meeting", async t => {
+    const {sqlite,visit} = conflictsFixture(t);
+    sqlite.exec(`UPDATE offerings SET name='Biology' WHERE id=5;
+        UPDATE meetings SET weekday=1,start_time='08:30',end_time='10:00',room='Room 204' WHERE id=5`);
+    const page = await (await visit("/conflicts")).text();
+    for (const id of [1,5]) {
+        assert.ok(page.includes(`href="/schedules?meeting_id=${id}#meeting-editor">Biology · Section A · Existing timetable (#${id})</a>`));
+    }
 });
 
 test("admin sees a teacher conflict between two offerings", async t => {
@@ -93,4 +104,22 @@ test("an offering with two overlapping meetings reports a self-conflict", async 
     assert.match(page,/Biology.*overlaps.*Biology/s);
     // No shared sections/teachers/rooms beyond the same-offering rule is still a conflict.
     assert.match(page,/overlaps/);
+});
+
+test("local and Cloudflare recurring conflict lists require an overlapping class date in the same timetable", async t => {
+    const {sqlite,visit}=conflictsFixture(t);
+    const pages=async()=>[await (await visit("/conflicts")).text(),
+        renderAdmin(sqlite,new URLSearchParams({view:"conflicts"}),"csrf")];
+    const expectEmpty=async()=>{for(const page of await pages()) assert.match(page,/No recurring meeting conflicts/);};
+    sqlite.exec(`INSERT INTO semesters VALUES(1,'Early','2030-01-07','2030-01-13','published'),
+        (2,'Later','2030-01-14','2030-01-20','draft');
+        UPDATE meetings SET weekday=1,start_time='08:30',end_time='09:30' WHERE id=2;
+        UPDATE offerings SET semester_id=1 WHERE id=1;`);
+    await expectEmpty(); // Legacy timetable is suspended during a published semester.
+    sqlite.exec('UPDATE offerings SET semester_id=2 WHERE id=2');
+    await expectEmpty();
+    sqlite.exec('UPDATE offerings SET semester_id=1 WHERE id=2');
+    for(const page of await pages()) assert.match(page,/Biology.*overlaps.*Mathematics/s);
+    sqlite.exec("UPDATE meetings SET effective_from='2030-01-08',weekday=1 WHERE id=2");
+    await expectEmpty(); // Its current Monday slot starts after the term's final Monday.
 });

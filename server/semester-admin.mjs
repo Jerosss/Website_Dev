@@ -1,7 +1,9 @@
+import { offeringCatalog, describeOffering as describe } from "./offering-catalog.mjs";
 import { guardAdminWrite } from "../cloudflare/admin-access.mjs";
 import { campusToday, esc, fail, intField, weekday } from "./timetable-view.mjs";
 import { effectiveEnrollment } from "./student-week.mjs";
 import { meetingImpact } from "./meeting-impact.mjs";
+import { assignmentAudience, teacherConflictMessage, teacherConflicts } from "./teacher-assignment.mjs";
 
 const hidden = (key,value) => '<input type="hidden" name="'+esc(key)+'" value="'+esc(value)+'">';
 const input = (label,key,type="text",value="",required=true) => '<label>'+esc(label)+'<input '+(required?"required ":"")+'name="'+key+'" type="'+type+'" value="'+esc(value)+'"></label>';
@@ -56,13 +58,14 @@ async function review(ctx,summary,details,conflicts,snapshot) {
             post(ctx,ctx.form.get('action'),fields+hidden('confirmation',token),'Confirm change'))+'</section>';
 }
 
+const enrolledCount = "SELECT count(*) FROM student_offerings e JOIN accounts a ON a.id=e.student_id AND a.archived=0 WHERE e.offering_id=";
 const semesterMeetings = `WITH RECURSIVE term AS (SELECT * FROM semesters WHERE id=?),
 days(date) AS (SELECT start_date FROM term UNION ALL SELECT date(days.date,'+1 day') FROM days,term WHERE days.date<term.end_date),
 slots AS (
  SELECT m.id AS slot,o.id AS offering,d.date,m.start_time,m.end_time,
     CASE WHEN c.status='online' THEN '' ELSE m.building END AS building,
     CASE WHEN c.status='online' THEN '' ELSE m.room END AS room
- FROM days d JOIN meetings m ON m.weekday=(CAST(strftime('%w',d.date) AS INTEGER)+6)%7+1
+ FROM days d JOIN meeting_periods m ON m.effective_from<=d.date AND (m.effective_until IS NULL OR d.date<m.effective_until) AND m.weekday=(CAST(strftime('%w',d.date) AS INTEGER)+6)%7+1
  JOIN offerings o ON o.id=m.offering_id JOIN term ON term.id=o.semester_id
  LEFT JOIN meeting_changes c ON c.meeting_id=m.id AND c.original_date=d.date
  WHERE coalesce(c.status,'normal') IN ('normal','online')
@@ -75,8 +78,10 @@ slots AS (
 pairs AS (SELECT a.offering AS a,b.offering AS b,a.date,a.start_time,
  a.room<>'' AND lower(trim(a.room))=lower(trim(b.room)) AND lower(trim(a.building))=lower(trim(b.building)) AS room,
  EXISTS(SELECT 1 FROM teaching_assignments t JOIN teaching_assignments u USING(teacher_id)
+        JOIN accounts staff ON staff.id=t.teacher_id AND staff.archived=0
         WHERE t.offering_id=a.offering AND u.offering_id=b.offering) AS teacher,
  EXISTS(SELECT 1 FROM student_offerings s JOIN student_offerings u USING(student_id)
+        JOIN accounts student ON student.id=s.student_id AND student.archived=0
         WHERE s.offering_id=a.offering AND u.offering_id=b.offering) AS student
  FROM live a JOIN live b ON a.slot<b.slot AND a.date=b.date AND a.start_time<b.end_time AND b.start_time<a.end_time)
 SELECT o.name AS first,p.name AS second,pairs.* FROM pairs JOIN offerings o ON o.id=a JOIN offerings p ON p.id=b
@@ -89,7 +94,7 @@ async function publish(ctx) {
     const config = `SELECT o.id,o.name,o.capacity,
         (SELECT count(*) FROM meetings m WHERE m.offering_id=o.id) AS meetings,
         (SELECT count(*) FROM teaching_assignments t JOIN accounts a ON a.id=t.teacher_id AND a.archived=0 WHERE t.offering_id=o.id) AS teachers,
-        (SELECT count(*) FROM student_offerings s WHERE s.offering_id=o.id) AS enrolled FROM offerings o WHERE o.semester_id=? ORDER BY o.id`;
+        (${enrolledCount}o.id) AS enrolled FROM offerings o WHERE o.semester_id=? ORDER BY o.id`;
     const audience = `SELECT DISTINCT a.id,a.login FROM accounts a JOIN student_offerings e ON e.student_id=a.id
         JOIN offerings o ON e.offering_id=o.id WHERE a.archived=0 AND (o.semester_id=? OR o.semester_id IS NULL) ORDER BY a.id`;
     const [catalog,overlaps,people,clashes] = await db.batch([
@@ -112,11 +117,6 @@ async function publish(ctx) {
         stmt(db,'INSERT INTO schedule_notifications(account_id,message) SELECT id,? FROM ('+audience+')',message,semester),history(ctx,message));
     return '<p role="status">'+esc(message)+'</p>';
 }
-const offeringCatalog = `SELECT o.*,s.status,s.start_date,s.end_date,s.name AS term_name,
-    (SELECT group_concat(x.name,', ') FROM sections x JOIN section_offerings so ON so.section_id=x.id WHERE so.offering_id=o.id) AS sections,
-    (SELECT group_concat(a.login,', ') FROM accounts a JOIN teaching_assignments t ON t.teacher_id=a.id WHERE t.offering_id=o.id) AS teachers
-    FROM offerings o LEFT JOIN semesters s ON s.id=o.semester_id`;
-const describe = o => o.name+' · '+(o.sections || 'Individual enrollment')+' · '+(o.term_name || 'Existing timetable')+' (#'+o.id+')';
 function makeupFields(ctx,offerings) {
     if (!offerings.length) return '<p>No assigned offerings.</p>';
     return post(ctx,'makeup',select('Offering','offering_id',offerings.map(o=>({...o,name:describe(o)})))+
@@ -157,7 +157,7 @@ async function makeup(ctx) {
 async function closure(ctx) {
     const {db,form}=ctx,date=day(form,'date'),reason=word(form,'reason');
     const people=`WITH d(date) AS (VALUES(?)), cancelled_slots AS (
-        SELECT DISTINCT o.id,o.name FROM d JOIN meetings m ON m.weekday=1+(CAST(strftime('%w',d.date) AS INTEGER)+6)%7
+        SELECT DISTINCT o.id,o.name FROM d JOIN meeting_periods m ON m.effective_from<=d.date AND (m.effective_until IS NULL OR d.date<m.effective_until) AND m.weekday=1+(CAST(strftime('%w',d.date) AS INTEGER)+6)%7
         JOIN offerings o ON o.id=m.offering_id LEFT JOIN meeting_changes c ON c.meeting_id=m.id AND c.original_date=d.date
         WHERE coalesce(c.status,'normal') IN ('normal','online')
         UNION SELECT o.id,o.name FROM d JOIN meeting_changes c ON c.new_date=d.date AND c.status='moved'
@@ -182,33 +182,30 @@ async function assignment(ctx) {
     const account=await stmt(db,"SELECT login FROM accounts WHERE id=? AND role='teacher' AND archived=0",teacher).first();
     if (!o||!account) fail(400,'Choose an available offering and teacher.');
     const firstDate=o.start_date && o.start_date>campusToday() ? o.start_date : campusToday();
-    const meetings=(await stmt(db,'SELECT * FROM meetings WHERE offering_id=? ORDER BY id',offering).all()).results;
-    const checks=meetings.map(m=>meetingImpact({offeringId:offering,meetingId:m.id,teacherId:teacher,date:firstDate,weekday:m.weekday,
-        start:m.start_time,end:m.end_time,building:m.building,room:m.room}));
-    const rows=[];
-    for (const q of checks) rows.push(...(await stmt(db,q.sql,...q.args).all()).results);
-    const conflicts=rows.filter(r=>r.kind==='teacher').map(r=>'Teacher conflict with '+r.name+' on '+r.date+' at '+r.start_time+'.');
+    const args=[offering,teacher,firstDate];
+    const [clashes,audience]=await db.batch([stmt(db,teacherConflicts,...args),stmt(db,assignmentAudience,...args)]);
+    const conflicts=clashes.results.map(teacherConflictMessage);
+    const rows=audience.results;
     const peakQuery=`WITH d(day) AS (VALUES(?) UNION SELECT start_date FROM enrollment_switches WHERE to_offering_id=?
         UNION SELECT date(end_date,'+1 day') FROM enrollment_switches WHERE from_offering_id=?)
         SELECT max((SELECT count(*) FROM (${effectiveEnrollment('d.day')}) e WHERE e.offering_id=?)) peak FROM d WHERE d.day>=?`;
     const peakArgs=[firstDate,offering,offering,offering,firstDate];
-    const base=(await stmt(db,'SELECT count(*) AS n FROM student_offerings WHERE offering_id=?',offering).first()).n;
+    const base=await stmt(db,'SELECT ('+enrolledCount+'?) AS n',offering).first('n');
     const peak=(await stmt(db,peakQuery,...peakArgs).first()).peak;
     if (capacity!==null && capacity<Math.max(base,peak)) conflicts.push('Capacity is below the enrolled student count.');
-    const names=[...new Set(rows.filter(r=>r.kind==='affected').map(r=>r.name))];
+    const names=rows.map(r=>r.name);
     const message=describe(o)+' · Teacher: '+account.login+' · Capacity: '+(capacity ?? 'unlimited')+'.';
     const result=await review(ctx,message,'<p>Recurring assignment · effective '+esc(firstDate)+'</p><p>Affected students: '+(names.map(esc).join(', ')||'None')+'</p>',conflicts,[o.teachers,o.capacity,rows,base,peak]);
     if (result) return result;
     const steps=[guard(db,'EXISTS(SELECT 1 FROM accounts WHERE id=? AND role=\'teacher\' AND archived=0)',teacher),
         guard(db,'EXISTS(SELECT 1 FROM ('+offeringCatalog+') WHERE id=? AND teachers IS ? AND capacity IS ?)',offering,o.teachers,o.capacity)];
-    if (capacity!==null) steps.push(guard(db,'(SELECT count(*) FROM student_offerings WHERE offering_id=?)<=? AND coalesce(('+peakQuery+'),0)<=?',offering,capacity,...peakArgs,capacity));
-    for (const q of checks) steps.push(guard(db,"NOT EXISTS(SELECT 1 FROM ("+q.sql+") WHERE kind='teacher')",...q.args));
+    if (capacity!==null) steps.push(guard(db,'('+enrolledCount+'?)<=? AND coalesce(('+peakQuery+'),0)<=?',offering,capacity,...peakArgs,capacity));
+    steps.push(guard(db,'NOT EXISTS('+teacherConflicts+')',...args));
     steps.push(stmt(db,'DELETE FROM teaching_assignments WHERE offering_id=?',offering),
         stmt(db,'INSERT INTO teaching_assignments(teacher_id,offering_id) VALUES(?,?)',teacher,offering),
         stmt(db,'UPDATE offerings SET capacity=? WHERE id=?',capacity,offering),
         history(ctx,message,offering));
-    const affected=[...new Set(rows.filter(r=>r.kind==='affected').map(r=>r.student_id))];
-    steps.push(stmt(db,'INSERT INTO schedule_notifications(account_id,message) SELECT value,? FROM json_each(?)',message+' Effective '+firstDate+'.',JSON.stringify(affected)));
+    steps.push(stmt(db,'INSERT INTO schedule_notifications(account_id,message) SELECT student_id,? FROM ('+assignmentAudience+')',message+' Effective '+firstDate+'.',...args));
     await commit(ctx,...steps);
     return '<p role="status">'+esc(message)+'</p>';
 }
@@ -257,14 +254,13 @@ export async function handleSemesterAdmin(ctx) {
     verify(ctx);
     if (ctx.form) return edit(ctx);
     const {db}=ctx;
-    const [terms,sections,teachers,offerings,closures,makeups,historyRows]=await db.batch([
+    const [terms,sections,teachers,offerings,closures,makeups]=await db.batch([
         db.prepare('SELECT * FROM semesters ORDER BY start_date DESC,id'),
         db.prepare('SELECT s.id,s.name,a.teacher_id FROM sections s LEFT JOIN section_advisers a ON a.section_id=s.id WHERE archived=0 ORDER BY name'),
         db.prepare("SELECT id,login FROM accounts WHERE role='teacher' AND archived=0 ORDER BY login"),
         db.prepare(offeringCatalog+' ORDER BY o.name,o.id'),
         db.prepare('SELECT * FROM school_closures ORDER BY date DESC'),
-        db.prepare('SELECT k.*,o.name FROM makeup_meetings k JOIN offerings o ON o.id=k.offering_id ORDER BY date DESC,start_time'),
-        db.prepare('SELECT * FROM schedule_history ORDER BY id DESC LIMIT 100')]);
+        db.prepare('SELECT k.*,o.name FROM makeup_meetings k JOIN offerings o ON o.id=k.offering_id ORDER BY date DESC,start_time')]);
     const draftForm=post(ctx,'draft',input('Semester name','name')+input('First date','start_date','date')+input('Last date','end_date','date'),'Create draft');
     const semesters=terms.results.map(t=>'<article><h3>'+esc(t.name)+'</h3><p>'+esc(t.start_date)+' – '+esc(t.end_date)+' · '+esc(t.status)+'</p>'+
         list(offerings.results.filter(o=>o.semester_id===t.id),o=>esc(describe(o))+' · '+esc(o.teachers || 'Needs teacher'))+
@@ -281,6 +277,5 @@ export async function handleSemesterAdmin(ctx) {
         '<section class="panel"><h2>School calendar</h2>'+list(closures.results,r=>esc(r.date)+' · '+esc(r.reason))+
         post(ctx,'closure',input('Closure date','date','date')+input('Reason','reason'),'Preview closure')+
         '<h3>Makeup sessions</h3>'+list(makeups.results,r=>esc(r.name)+' · '+esc(r.date)+' '+esc(r.start_time)+'–'+esc(r.end_time)+' · '+esc(r.building)+' '+esc(r.room))+
-        makeupFields(ctx,offerings.results)+'</section><section class="panel"><h2>Schedule change history</h2>'+
-        list(historyRows.results,r=>esc(r.created_at)+' · '+esc(r.actor)+' · '+esc(r.message))+'</section>';
+        makeupFields(ctx,offerings.results)+'</section>';
 }

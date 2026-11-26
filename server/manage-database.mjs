@@ -1,4 +1,5 @@
 import { openDatabase, setAccount } from "./database.mjs";
+import { checkLocalTeacherAssignment } from "./teacher-assignment.mjs";
 
 const usage = [
     "node server/manage-database.mjs init",
@@ -35,10 +36,13 @@ function run([command, ...args]) {
         } else {
             if (args.length !== 2) throw new Error(usage);
             const offeringId = positiveId(args[1]);
-            const teacher = db.prepare("SELECT id FROM accounts WHERE role='teacher' AND login=?").get(args[0].trim());
+            db.exec("BEGIN IMMEDIATE");
+            const teacher = db.prepare("SELECT id FROM accounts WHERE role='teacher' AND archived=0 AND login=?").get(args[0].trim());
             if (!teacher) throw new Error("Teacher account not found.");
+            checkLocalTeacherAssignment(db,offeringId,teacher.id);
             db.prepare("INSERT INTO teaching_assignments(teacher_id, offering_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
                 .run(teacher.id, offeringId);
+            db.exec("COMMIT");
             console.log("Assigned the teacher to offering " + offeringId + ".");
         }
     } finally {
