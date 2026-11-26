@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="JE_Aether">
+    <meta name="description" content="Send feedback or a question to the Watchlist Manager project author.">
+    <meta name="keywords" content="contact, feedback, watchlist manager">
+    <meta name="theme-color" content="#11131b">
+    <!-- Open Graph metadata creates a useful preview when this page is shared. -->
+    <meta property="og:title" content="Contact | JE_Aether">
+    <meta property="og:description" content="Have a question or suggestion? Send a note.">
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
+    <title>Contact | JE_Aether</title>
+    <!-- Apply saved appearance before styles load so the page does not flash themes. -->
+    <script src="JavaScript/theme.js"></script>
+    <!-- Reuse shared design rules for consistent navigation and controls. -->
+    <link rel="stylesheet" href="CSS-File/base.css">
+    <link rel="stylesheet" href="CSS-File/contact.css">
+    <!-- Defer lets the shared script run after the page markup has been parsed. -->
+    <script src="JavaScript/script.js" defer></script>
+</head>
+<body data-page="contact">
+    <header class="site-header">
+        <nav class="site-nav container" aria-label="Main navigation">
+            <a class="brand" href="index.html"><img src="Images/Logo.png" alt="" width="42" height="42"><span>Watch<span class="brand-accent">list</span></span></a>
+            <div class="nav-links">
+                <a href="index.html">Home</a><a href="about.html">About</a><a class="active" href="contact.html" aria-current="page">Contact</a>
+                <button class="theme-toggle" type="button" aria-label="Switch to light theme">☀️ <span>Theme</span></button>
+                <div class="nav-account" id="nav-account" hidden>
+                    <span id="account-name"></span>
+                    <button class="text-button" id="logout-button" type="button">Log out</button>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <main class="container page-content contact-page">
+        <section class="contact-intro">
+            <p class="eyebrow">Aproach Me here</p>
+            <h1>Share Your<br><span>Thought's Here</span></h1>
+            <p>Questions, feedback, or a recommendation for the watchlist? Send a note.</p>
+            <div class="contact-decoration" aria-hidden="true">✦<span>✧</span></div>
+        </section>
+        <section class="contact-form-panel panel">
+            <p class="eyebrow">MESSAGE THE AUTHOR</p>
+            <h2>Drop a message</h2>
+            <form id="contact-form" novalidate>
+                <label for="contact-name">Your name</label>
+                <input id="contact-name" name="name" type="text" maxlength="100" autocomplete="name" placeholder="Enter Name" required>
+                <label for="contact-email">Email address</label>
+                <input id="contact-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required>
+                <label for="contact-message">Your message</label>
+                <textarea id="contact-message" name="message" rows="6" maxlength="2000" placeholder="Write your message here…" required></textarea>
+                <p id="contact-feedback" class="form-message" role="status" aria-live="polite"></p>
+                <button class="button button-primary" id="send-message" type="submit">Send message <span aria-hidden="true">↗</span></button>
+            </form>
+        </section>
+    </main>
+    <footer class="site-footer">
+        <div class="container footer-inner"><p><span></span></p><p>© <span class="current-year"></span> JE_Aether</p></div>
+    </footer>
+</body>
+</html>

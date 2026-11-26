@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="JE_Aether">
+    <meta name="description" content="Learn about the Watchlist Manager project and the technologies behind it.">
+    <meta name="keywords" content="about, watchlist manager, anime, project">
+    <meta name="theme-color" content="#11131b">
+    <!-- Open Graph metadata creates a useful preview when this page is shared. -->
+    <meta property="og:title" content="About | JE_Aether">
+    <meta property="og:description" content="A simple project for keeping stories worth watching organized.">
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
+    <title>About | JE_Aether</title>
+    <!-- Apply saved appearance before styles load so the page does not flash themes. -->
+    <script src="JavaScript/theme.js"></script>
+    <!-- Reuse shared design rules for consistent navigation and controls. -->
+    <link rel="stylesheet" href="CSS-File/base.css">
+    <link rel="stylesheet" href="CSS-File/about.css">
+    <!-- Defer lets the shared script run after the page markup has been parsed. -->
+    <script src="JavaScript/script.js" defer></script>
+</head>
+<body data-page="about">
+    <header class="site-header">
+        <nav class="site-nav container" aria-label="Main navigation">
+            <a class="brand" href="index.html"><img src="Images/Logo.png" alt="" width="42" height="42"><span>Watch<span class="brand-accent">list</span></span></a>
+            <div class="nav-links">
+                <a href="index.html">Home</a><a class="active" href="about.html" aria-current="page">About</a><a href="contact.html">Contact</a>
+                <button class="theme-toggle" type="button" aria-label="Switch to light theme">☀️ <span>Theme</span></button>
+                <div class="nav-account" id="nav-account" hidden>
+                    <span id="account-name"></span>
+                    <button class="text-button" id="logout-button" type="button">Log out</button>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <main class="container page-content about-page">
+        <section class="about-hero">
+            <p class="eyebrow">ABOUT THIS PROJECT</p>
+            <h1>List will<br><span>Save.</span></h1>
+            <p class="lead">This is a Manager for people that want to save their anime list.</p>
+        </section>
+        <section class="about-content">
+            <article class="panel about-card">
+                <span class="about-number">01 / THE IDEA</span>
+                <h2>Why I made this</h2>
+                <p>This project is for testing how backends work with the use of ai while learning.</p>
+                <p class="placeholder-note">This project is made with the use of ai. I use Ai to build front end and backend, what i did to the front end is modify which i want to change, for the backend i understand how it works(its like just other programming language but need to understand on how the Syntax work).</p>
+            </article>
+            <article class="panel about-card technology-card">
+                <span class="about-number">02 / THE TOOLKIT</span>
+                <h2>Made with</h2>
+                <ul class="technology-list">
+                    <li><span>HTML</span><span>Page structure</span></li>
+                    <li><span>CSS</span><span>Layout and themes</span></li>
+                    <li><span>Vanilla JavaScript</span><span>Interactions and fetch()</span></li>
+                    <li><span>Node.js + Express</span><span>REST API and static files</span></li>
+                    <li><span>SQLite + better-sqlite3</span><span>Local data storage</span></li>
+                </ul>
+            </article>
+        </section>
+        <section class="about-note">
+            <span aria-hidden="true">✦</span>
+            <p>Learning while with the use of ai is better than copying to others.</p>
+        </section>
+    </main>
+    <footer class="site-footer">
+        <div class="container footer-inner"><p><span></span></p><p>© <span class="current-year"></span> JE_Aether</p></div>
+    </footer>
+</body>
+</html>

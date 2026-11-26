@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="JE_Aether">
+    <meta name="description" content="Organize the anime, movies, and series you plan to watch, are watching, or have completed.">
+    <meta name="keywords" content="watchlist, anime, movies, series, tracker">
+    <meta name="theme-color" content="#11131b">
+    <!-- Open Graph metadata creates a useful preview when this page is shared. -->
+    <meta property="og:title" content="Watchlist Manager | JE_Aether">
+    <meta property="og:description" content="Keep your anime, movie, and series watchlist in one place.">
+    <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
+    <title>Watchlist Manager | JE_Aether</title>
+    <!-- This tiny script applies the saved theme before CSS paints, avoiding a theme flash. -->
+    <script src="JavaScript/theme.js"></script>
+    <!-- Shared base styles keep navigation, colors, and controls consistent across pages. -->
+    <link rel="stylesheet" href="CSS-File/base.css">
+    <link rel="stylesheet" href="CSS-File/index.css">
+    <!-- Defer waits for HTML parsing so the shared script can safely find page elements. -->
+    <script src="JavaScript/script.js" defer></script>
+</head>
+<body data-page="watchlist">
+    <header class="site-header">
+        <nav class="site-nav container" aria-label="Main navigation">
+            <a class="brand" href="index.html">
+                <img src="Images/Logo.png" alt="" width="42" height="42">
+                <span>Watch<span class="brand-accent">list</span></span>
+            </a>
+            <div class="nav-links">
+                <a class="active" href="index.html" aria-current="page">Home</a>
+                <a href="about.html">About</a>
+                <a href="contact.html">Contact</a>
+                <button class="theme-toggle" type="button" aria-label="Switch to light theme">☀️ <span>Theme</span></button>
+                <div class="nav-account" id="nav-account" hidden>
+                    <span id="account-name"></span>
+                    <button class="text-button" id="logout-button" type="button">Log out</button>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container page-content">
+        <section class="hero" aria-labelledby="page-title">
+            <div class="hero-copy">
+                <p class="eyebrow"></p>
+                <h1 id="page-title">Your Watchlist,<br><span>Save in this Place.</span></h1>
+                <p>Keep track of what you want to watch, what you’re watching now, and the stories you’ve finished.</p>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+                <span class="hero-orbit orbit-one"></span>
+                <span class="hero-orbit orbit-two"></span>
+                <span class="hero-star">✦</span>
+                <span class="hero-play">▶</span>
+            </div>
+        </section>
+
+        <section class="auth-panel panel" id="auth-panel" aria-labelledby="auth-heading">
+            <p class="eyebrow">YOUR PRIVATE COLLECTION</p>
+            <h2 id="auth-heading">Welcome back</h2>
+            <p class="auth-intro">Sign in to see your personal watchlist, or create an account to get started.</p>
+            <div class="auth-tabs" role="group" aria-label="Choose an account action">
+                <button class="auth-tab active" id="show-login" type="button" aria-pressed="true">Log in</button>
+                <button class="auth-tab" id="show-register" type="button" aria-pressed="false">Create account</button>
+            </div>
+            <form class="auth-form" id="login-form" novalidate>
+                <label for="login-id">Email or username</label>
+                <input id="login-id" name="loginId" type="text" maxlength="254" autocomplete="username" required>
+                <label for="login-password">Password</label>
+                <input id="login-password" name="password" type="password" maxlength="72" autocomplete="current-password" required>
+                <button class="button button-primary" type="submit">Log in</button>
+            </form>
+            <form class="auth-form" id="register-form" novalidate hidden>
+                <label for="register-id">Email or username</label>
+                <input id="register-id" name="loginId" type="text" maxlength="254" autocomplete="username" required>
+                <p class="field-help">Usernames use 3–30 letters, numbers, dots, underscores, or hyphens.</p>
+                <label for="register-password">Password</label>
+                <input id="register-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+                <p class="field-help">Use at least 8 characters. Passwords are never stored as plain text.</p>
+                <button class="button button-primary" type="submit">Create account</button>
+            </form>
+            <p class="form-message" id="auth-message" role="alert" aria-live="polite"></p>
+        </section>
+
+        <div id="private-content" hidden>
+        <section class="summary-grid" aria-label="Watchlist summary">
+            <article class="summary-card"><span class="summary-icon">✦</span><div><p>Total titles</p><strong id="total-count">0</strong></div></article>
+            <article class="summary-card"><span class="summary-icon plan-icon">◷</span><div><p>Plan to watch</p><strong id="plan-count">0</strong></div></article>
+            <article class="summary-card"><span class="summary-icon watching-icon">▶</span><div><p>Watching</p><strong id="watching-count">0</strong></div></article>
+            <article class="summary-card"><span class="summary-icon completed-icon">✓</span><div><p>Completed</p><strong id="completed-count">0</strong></div></article>
+        </section>
+
+        <section class="manager-layout" aria-label="Manage your watchlist">
+            <aside class="form-panel panel">
+                <div class="section-heading">
+                    <div><p class="eyebrow">MAKE A NOTE</p><h2 id="form-heading">Add a title</h2></div>
+                    <span class="heading-mark">＋</span>
+                </div>
+                <form id="watchlist-form" novalidate>
+                    <input id="item-id" type="hidden">
+                    <label for="title">Title <span class="required-mark">*</span></label>
+                    <input id="title" name="title" type="text" maxlength="120" placeholder="e.g. Your Name" required>
+
+                    <div class="form-row">
+                        <div>
+                            <label for="type">Type</label>
+                            <select id="type" name="type">
+                                <option>Anime</option><option>Movie</option><option>Series</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="status">Status</label>
+                            <select id="status" name="status">
+                                <option>Plan to Watch</option><option>Watching</option><option>Completed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <label for="genre">Genre</label>
+                    <input id="genre" name="genre" type="text" maxlength="80" placeholder="Action, Romance, Comedy">
+
+                    <div class="form-row">
+                        <div>
+                            <label for="rating">Rating <span class="muted-label">(optional)</span></label>
+                            <input id="rating" name="rating" type="number" min="1" max="10" step="0.5" placeholder="1–10">
+                        </div>
+                        <div class="rating-hint" aria-hidden="true">★ <span>Your score</span></div>
+                    </div>
+
+                    <label for="notes">Notes <span class="muted-label">(optional)</span></label>
+                    <textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="Anything you want to remember?"></textarea>
+                    <p id="form-error" class="form-message error-message" role="alert"></p>
+                    <div class="form-actions">
+                        <button class="button button-primary" id="submit-item" type="submit">Add to watchlist</button>
+                        <button class="button button-quiet" id="cancel-edit" type="button" hidden>Cancel</button>
+                    </div>
+                </form>
+            </aside>
+
+            <section class="list-panel" aria-labelledby="list-heading">
+                <div class="list-title-row">
+                    <div><p class="eyebrow">YOUR COLLECTION</p><h2 id="list-heading">My watchlist</h2></div>
+                    <span class="title-count" id="shown-count">0 titles</span>
+                </div>
+                <div class="filter-panel panel">
+                    <div class="search-wrap">
+                        <label class="visually-hidden" for="search">Search by title or genre</label>
+                        <span aria-hidden="true">⌕</span>
+                        <input id="search" type="search" placeholder="Search title or genre…">
+                    </div>
+                    <div class="filter-controls">
+                        <label><span class="visually-hidden">Filter by status</span>
+                            <select id="status-filter">
+                                <option value="All">All statuses</option><option>Plan to Watch</option><option>Watching</option><option>Completed</option>
+                            </select>
+                        </label>
+                        <label><span class="visually-hidden">Filter by type</span>
+                            <select id="type-filter">
+                                <option value="All">All types</option><option>Anime</option><option>Movie</option><option>Series</option>
+                            </select>
+                        </label>
+                        <label><span class="visually-hidden">Sort watchlist</span>
+                            <select id="sort-order">
+                                <option value="newest">Newest</option><option value="title">Title A–Z</option><option value="rating">Highest rating</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
+                <p id="list-message" class="form-message" role="status" aria-live="polite"></p>
+                <div id="watchlist-items" class="watchlist-grid" aria-live="polite"></div>
+                <div id="empty-state" class="empty-state">
+                    <span class="empty-icon">✧</span>
+                    <h3>Your next story starts here</h3>
+                    <p>Add a title with the form and it’ll appear in your collection.</p>
+                </div>
+            </section>
+        </section>
+        </div>
+    </main>
+    <footer class="site-footer">
+        <div class="container footer-inner"><p><span></span></p><p>© <span class="current-year"></span> JE_Aether</p></div>
+    </footer>
+</body>
+</html>
