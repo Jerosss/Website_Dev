@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="James Eros O. Rebote">
-    <meta name="description" content="Draft a question about a class or room in the SCL contact preview.">
+    <meta name="description" content="Contact the Schedule Class Location team by email.">
     <meta name="keywords" content="Contact Page">
     <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
     <title>Contact | Schedule Class Location - AE</title>
@@ -38,15 +38,23 @@
             <p class="lead">Have a question about a class or a room? Include the course and day so the schedule team can identify the entry.</p>
         </div>
         <section class="panel" aria-labelledby="contact-title">
-            <h2 id="contact-title">Draft a message</h2>
-            <p>This preview keeps your draft on this page. Message delivery is a future feature.</p>
+            <h2 id="contact-title">Email us</h2>
+            <p>Choose your email provider. We’ll open a prefilled message to <a href="mailto:j4meseros@gmail.com">j4meseros@gmail.com</a>; send it from your email account.</p>
             <form id="contact-form">
                 <label for="email">Your email</label>
                 <input id="email" type="email" autocomplete="email" required>
+                <label for="provider">Email provider</label>
+                <select id="provider" required>
+                    <option value="gmail">Gmail</option>
+                    <option value="outlook">Outlook</option>
+                    <option value="yahoo">Yahoo</option>
+                    <option value="default">Default email app</option>
+                </select>
                 <label for="message">Message</label>
                 <textarea id="message" rows="4" required></textarea>
-                <button class="button" type="submit" disabled>Preview message</button>
-                <noscript>Enable JavaScript to preview your draft.</noscript>
+                <button class="button" type="submit" disabled>Continue to email</button>
+                <p id="contact-status" role="status" aria-live="polite"></p>
+                <noscript>Enable JavaScript to open a prefilled email.</noscript>
             </form>
             <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
                 <h3 id="draft-title" tabindex="-1">Your draft</h3>
