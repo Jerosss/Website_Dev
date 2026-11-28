@@ -39,6 +39,20 @@ A beginner-friendly watchlist with private user accounts. The browser uses plain
 
 The server creates `server/watchlist.db` automatically. The first account created adopts any old watchlist entries from before login was added. Keep the terminal open while using the app; press `Ctrl+C` to stop the server.
 
+## Cloudflare deployment
+
+The hosted app uses Cloudflare Workers and a SQLite-backed Durable Object for accounts, sessions, watchlists, and contact messages. The hosted database is separate from the local `server/watchlist.db`.
+
+From an authenticated Wrangler session, run these commands in PowerShell:
+
+```powershell
+npm ci
+$env:WRANGLER_BUILD_PLATFORM = 'node'
+npx wrangler@4.168.0 deploy
+```
+
+If you create a separate Worker, set its `SESSION_SECRET` to a new random value of at least 32 characters with `npx wrangler@4.168.0 secret put SESSION_SECRET`. Keep the existing secret for routine redeploys so active session cookies remain valid.
+
 ## Project structure
 
 ```text
