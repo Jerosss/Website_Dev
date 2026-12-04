@@ -1,16 +1,18 @@
 .about-page { padding-top: 78px; }
-.about-hero { max-width: 750px; margin-bottom: 46px; }
+.about-hero { max-width: 750px; margin-bottom: 46px; animation: page-enter 600ms 80ms cubic-bezier(.2, .7, .2, 1) both; }
 .about-hero h1 { font-size: clamp(2.8rem, 6vw, 4.7rem); }
 .about-hero .lead { max-width: 620px; color: var(--muted); font-size: 1.1rem; }
 .about-content { display: grid; grid-template-columns: 1fr 1fr; gap: 19px; }
-.about-card { padding: clamp(22px, 4vw, 38px); }
+.about-card { padding: clamp(22px, 4vw, 38px); animation: page-enter 600ms cubic-bezier(.2, .7, .2, 1) both; }
+.about-card:nth-child(2) { animation-delay: 120ms; }
 .about-number { color: var(--accent); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; }
 .about-card h2 { margin-block: 15px 13px; font-size: 1.65rem; }
 .about-card p { color: var(--muted); font-size: 0.94rem; }
 .about-card .placeholder-note { margin: 22px 0 0; padding: 14px 15px; border-left: 2px solid var(--accent); border-radius: 0 9px 9px 0; background: rgba(196,147,255,.07); font-size: 0.85rem; }
 .technology-list { padding: 0; margin: 19px 0 0; list-style: none; }
-.technology-list li { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+.technology-list li { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; transition: color 160ms ease, padding-left 160ms ease; }
 .technology-list li:last-child { border-bottom: 0; }
+.technology-list li:hover { padding-left: 5px; }
 .technology-list li span:first-child { font-weight: 700; }
 .technology-list li span:last-child { color: var(--muted); text-align: right; }
 .about-note { display: flex; align-items: flex-start; gap: 14px; max-width: 730px; margin: 31px auto 0; color: var(--muted); }

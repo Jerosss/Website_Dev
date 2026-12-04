@@ -1,16 +1,24 @@
 .contact-page { display: grid; grid-template-columns: 1fr minmax(340px, 0.86fr); align-items: center; gap: clamp(35px, 8vw, 100px); }
-.contact-intro { position: relative; min-height: 365px; display: flex; flex-direction: column; justify-content: center; }
+.contact-intro { position: relative; min-height: 365px; display: flex; flex-direction: column; justify-content: center; animation: page-enter 600ms 80ms cubic-bezier(.2, .7, .2, 1) both; }
 .contact-intro h1 { font-size: clamp(3rem, 6vw, 4.8rem); }
 .contact-intro > p:last-of-type { max-width: 400px; color: var(--muted); font-size: 1.05rem; }
-.contact-decoration { position: relative; width: 90px; height: 90px; display: grid; place-items: center; margin-top: 20px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); font-size: 2.2rem; }
-.contact-decoration span { position: absolute; top: -10px; right: -17px; color: var(--pink); font-size: 1.3rem; }
-.contact-form-panel { padding: clamp(23px, 4vw, 38px); }
+.contact-decoration { position: relative; width: 90px; height: 90px; display: grid; place-items: center; margin-top: 20px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); font-size: 2.2rem; animation: decoration-float 3s ease-in-out infinite; }
+.contact-decoration span { position: absolute; top: -10px; right: -17px; color: var(--pink); font-size: 1.3rem; animation: decoration-twinkle 1.8s ease-in-out infinite alternate; }
+.contact-form-panel { padding: clamp(23px, 4vw, 38px); animation: page-enter 650ms 160ms cubic-bezier(.2, .7, .2, 1) both; }
 .contact-form-panel > .eyebrow { margin-bottom: 7px; }
 .contact-form-panel h2 { margin-bottom: 18px; font-size: 1.75rem; }
 #contact-form label { margin-top: 15px; }
 #contact-form textarea { min-height: 140px; }
 #contact-form .button { width: 100%; margin-top: 4px; }
 #contact-feedback:empty { min-height: 8px; }
+@keyframes decoration-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+}
+@keyframes decoration-twinkle {
+    from { opacity: 0.45; transform: scale(0.85) rotate(-12deg); }
+    to { opacity: 1; transform: scale(1.1) rotate(12deg); }
+}
 @media (max-width: 760px) {
     .contact-page { grid-template-columns: 1fr; gap: 24px; }
     .contact-intro { min-height: auto; }
