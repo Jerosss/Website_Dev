@@ -1,4 +1,4 @@
-# Anime / Movie Watchlist Manager
+# Watchlist Manager
 
 A beginner-friendly watchlist with private user accounts. The browser uses plain HTML, CSS, and JavaScript. Express provides the API, and SQLite stores accounts, watchlist titles, contact messages, and server-side sessions.
 
