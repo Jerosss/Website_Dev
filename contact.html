@@ -3,75 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="author" content="JE_Aether">
-    <meta name="description" content="Contact page">
-    <meta name="keywords" content="Contact Page">
+    <meta name="author" content="James Eros O. Rebote">
+    <meta name="description" content="Send feedback or a question to the Watchlist Manager project author.">
+    <meta name="keywords" content="contact, feedback, watchlist manager">
+    <meta name="theme-color" content="#11131b">
     <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
     <title>Contact | JE_Aether</title>
+    <!-- Apply saved appearance before styles load so the page does not flash themes. -->
     <script src="JavaScript/theme.js"></script>
+    <!-- Reuse shared design rules for consistent navigation and controls. -->
+    <link rel="stylesheet" href="CSS-File/base.css">
     <link rel="stylesheet" href="CSS-File/contact.css">
+    <!-- Defer lets the shared script run after the page markup has been parsed. -->
     <script src="JavaScript/script.js" defer></script>
 </head>
-<body>
-    <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored logo" width="200" height="200"></div>
-            <div class="TopBar">
-                <nav>
-                    <ul>
-                        <li class="home"><a href="index.html">Home</a></li>
-                        <li class="about"><a href="about.html">About</a></li>
-                        <li class="contact"><a href="contact.html">Contact</a></li>
-                        <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                    </ul>
-                </nav>
+<body data-page="contact">
+    <header class="site-header">
+        <nav class="site-nav container" aria-label="Main navigation">
+            <a class="brand" href="index.html"><img src="Images/Logo.png" alt="" width="42" height="42"><span>Watch<span class="brand-accent">list</span></span></a>
+            <div class="nav-links">
+                <a href="index.html">Home</a><a href="about.html">About</a><a class="active" href="contact.html" aria-current="page">Contact</a>
+                <button class="theme-toggle" type="button" aria-label="Switch to light theme">☀️ <span>Theme</span></button>
+                <div class="nav-account" id="nav-account" hidden>
+                    <span id="account-name"></span>
+                    <button class="text-button" id="logout-button" type="button">Log out</button>
+                </div>
             </div>
-        </div>
+        </nav>
     </header>
-
-    <main class="contact-page">
-        <section class="contact-shell">
-            <div class="contact-copy">
-                <p class="eyebrow">Contact</p>
-                <h1>Let’s build something meaningful.</h1>
-                <p>
-                    Whether you're interested in collaboration, feedback, or a quick conversation,
-                    I would love to hear from you.
-                </p>
-
-                <ul class="contact-list">
-                    <li>Email: j4meseros@gmail.com</li>
-                    <li>Location: Philippines</li>
-                </ul>
-            </div>
-
-            <div class="contact-form-panel">
-                <form class="contact-form">
-                    <div class="form-row">
-                        <label>
-                            First Name
-                            <input type="text" name="firstName" placeholder="Your first name">
-                        </label>
-                        <label>
-                            Last Name
-                            <input type="text" name="lastName" placeholder="Your last name">
-                        </label>
-                    </div>
-
-                    <label>
-                        Email
-                        <input type="email" name="email" placeholder="you@example.com">
-                    </label>
-
-                    <label>
-                        Message
-                        <textarea name="message" placeholder="Write your message here..."></textarea>
-                    </label>
-
-                    <button type="submit">Send Message</button>
-                </form>
-            </div>
+    <main class="container page-content contact-page">
+        <section class="contact-intro">
+            <p class="eyebrow">Aproach Me here</p>
+            <h1>Share Your<br><span>Thought's Here</span></h1>
+            <p>Questions, feedback, or a recommendation for the watchlist? Send a note.</p>
+            <div class="contact-decoration" aria-hidden="true">✦<span>✧</span></div>
+        </section>
+        <section class="contact-form-panel panel">
+            <p class="eyebrow">MESSAGE THE AUTHOR</p>
+            <h2>Drop a message</h2>
+            <form id="contact-form" novalidate>
+                <label for="contact-name">Your name</label>
+                <input id="contact-name" name="name" type="text" maxlength="100" autocomplete="name" placeholder="Enter Name" required>
+                <label for="contact-email">Email address</label>
+                <input id="contact-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required>
+                <label for="contact-message">Your message</label>
+                <textarea id="contact-message" name="message" rows="6" maxlength="2000" placeholder="Write your message here…" required></textarea>
+                <p id="contact-feedback" class="form-message" role="status" aria-live="polite"></p>
+                <button class="button button-primary" id="send-message" type="submit">Send message <span aria-hidden="true">↗</span></button>
+            </form>
         </section>
     </main>
+    <footer class="site-footer">
+        <div class="container footer-inner"><p><span></span></p><p>© <span class="current-year"></span> JE_Aether</p></div>
+    </footer>
 </body>
 </html>

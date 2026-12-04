@@ -3,67 +3,66 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="author" content="JE_Aether">
-    <meta name="description" content="About page">
-    <meta name="keywords" content="About Page">
+    <meta name="author" content="James Eros O. Rebote">
+    <meta name="description" content="Learn about the Watchlist Manager project and the technologies behind it.">
+    <meta name="keywords" content="about, watchlist manager, anime, project">
+    <meta name="theme-color" content="#11131b">
     <link rel="icon" type="image/x-icon" href="Images/Logo-Icon.ico">
     <title>About | JE_Aether</title>
+    <!-- Apply saved appearance before styles load so the page does not flash themes. -->
     <script src="JavaScript/theme.js"></script>
+    <!-- Reuse shared design rules for consistent navigation and controls. -->
+    <link rel="stylesheet" href="CSS-File/base.css">
     <link rel="stylesheet" href="CSS-File/about.css">
+    <!-- Defer lets the shared script run after the page markup has been parsed. -->
     <script src="JavaScript/script.js" defer></script>
 </head>
-<body>
-    <header>
-        <div class="TopBarArea">
-            <div><img src="Images/Logo.png" alt="colored logo" width="200" height="200"></div>
-            <div class="TopBar">
-                <nav>
-                    <ul>
-                        <li class="home"><a href="index.html">Home</a></li>
-                        <li class="about"><a href="about.html">About</a></li>
-                        <li class="contact"><a href="contact.html">Contact</a></li>
-                        <li class="roadmap"><a href="roadmap.html">Roadmap</a></li>
-                    </ul>
-                </nav>
+<body data-page="about">
+    <header class="site-header">
+        <nav class="site-nav container" aria-label="Main navigation">
+            <a class="brand" href="index.html"><img src="Images/Logo.png" alt="" width="42" height="42"><span>Watch<span class="brand-accent">list</span></span></a>
+            <div class="nav-links">
+                <a href="index.html">Home</a><a class="active" href="about.html" aria-current="page">About</a><a href="contact.html">Contact</a>
+                <button class="theme-toggle" type="button" aria-label="Switch to light theme">☀️ <span>Theme</span></button>
+                <div class="nav-account" id="nav-account" hidden>
+                    <span id="account-name"></span>
+                    <button class="text-button" id="logout-button" type="button">Log out</button>
+                </div>
             </div>
-        </div>
+        </nav>
     </header>
-
-    <main class="about-page">
-        <section class="page-hero">
-            <p class="eyebrow">About</p>
-            <h1>This is not a formal website</h1>
-            <p>
-                This is a personal project that I am currently practicing my web development skills.
-            </p>
+    <main class="container page-content about-page">
+        <section class="about-hero">
+            <p class="eyebrow">ABOUT THIS PROJECT</p>
+            <h1>List will<br><span>Save.</span></h1>
+            <p class="lead">This is a Manager for people that want to save their anime list.</p>
         </section>
-
-        <section class="about-grid">
-            <article class="info-card">
-                <h2>My Goal</h2>
-                <p> To be a full stack developer in a short period of time.
-                </p>
+        <section class="about-content">
+            <article class="panel about-card">
+                <span class="about-number">01 / THE IDEA</span>
+                <h2>Why I made this</h2>
+                <p>This project is for testing how backends work with the use of ai while learning.</p>
+                <p class="placeholder-note">This project is made with the use of ai. I use Ai to build front end and backend, what i did to the front end is modify which i want to change, for the backend i'll understand how it works(its like just other programming language but need to understand on how the Syntax work).</p>
             </article>
-
-            <article class="info-card">
-                <h2>What I need to Learn</h2>
-                <ul>
-                    <li>HTML</li>
-                    <li>CSS</li>
-                    <li>JavaScript</li>
-                    <li>Java</li>
-                    <li>Php</li>
-                    <li>etc...</li>
+            <article class="panel about-card technology-card">
+                <span class="about-number">02 / THE TOOLKIT</span>
+                <h2>Made with</h2>
+                <ul class="technology-list">
+                    <li><span>HTML</span><span>Page structure</span></li>
+                    <li><span>CSS</span><span>Layout and themes</span></li>
+                    <li><span>Vanilla JavaScript</span><span>Interactions and fetch()</span></li>
+                    <li><span>Node.js + Express</span><span>REST API and static files</span></li>
+                    <li><span>SQLite + better-sqlite3</span><span>Local data storage</span></li>
                 </ul>
             </article>
-
-            <article class="info-card">
-                <h2>Plan</h2>
-                <p>
-                    Uncertain.
-                </p>
-            </article>
+        </section>
+        <section class="about-note">
+            <span aria-hidden="true">✦</span>
+            <p>Learning while with the use of ai is better than copying to others.</p>
         </section>
     </main>
+    <footer class="site-footer">
+        <div class="container footer-inner"><p><span></span></p><p>© <span class="current-year"></span> JE_Aether</p></div>
+    </footer>
 </body>
 </html>
